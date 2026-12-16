@@ -156,7 +156,7 @@ func siteGames(games []*advisor.Features) []*advisor.Features {
 	out := make([]*advisor.Features, len(games))
 	for i, g := range games {
 		f := *g
-		f.ID, f.Me, f.Opponent, f.Played = "", "", "", ""
+		f.ID, f.Me, f.Opponent, f.Played, f.Resigned = "", "", "", "", ""
 		f.Final, f.Landscapes = nil, nil
 		f.Coins = f.Coins[:min(len(f.Coins), 15)]
 		out[i] = &f

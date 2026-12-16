@@ -75,11 +75,15 @@
     if (!forThis(log)) return;
     const players = seats(log);
     if (players.length !== 2 || players.includes(bot)) return;
-    // final scores by name: mine by my player id, the other seat's by elimination
-    const scores = {};
+    // final scores, who won (both names after a tie) and who resigned, by name: mine by
+    // my player id, the other seat's by elimination
+    const scores = {}, winners = [], resigned = [];
     for (const p of r.playerResults || []) {
       const name = p.playerId === me.id ? me.name : players.find((n) => n !== me.name);
-      if (name && p.score) scores[name] = p.score.totalPoints;
+      if (!name) continue;
+      if (p.score) scores[name] = p.score.totalPoints;
+      if (p.rank === 1) winners.push(name);
+      if (p.resignIndex > -1) resigned.push(name); // -1 when they played on, as the client reads it
     }
     // a live log's header names each player's rating level: "0\tjohnHatrick|: 54.13"
     const levels = {};
@@ -97,7 +101,7 @@
       log: "# scrying-pool log v1\n" + log.join("\n") + "\n",
       score: k < 0 ? "" : end > k ? text.slice(k, end) : text.slice(k),
       kingdom: kingdom(),
-      profile: { time: now.toISOString(), rated: /\brated\b/.test(log[0]) && !/\bunrated\b/.test(log[0]), players, scores,
+      profile: { time: now.toISOString(), rated: /\brated\b/.test(log[0]) && !/\bunrated\b/.test(log[0]), players, scores, winners, resigned,
         ...(Object.keys(levels).length === 2 ? { levels } : {}) },
     };
     window.postMessage({ scrySaveLogs: "game", record }, location.origin);

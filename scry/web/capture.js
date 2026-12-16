@@ -590,19 +590,25 @@
       return { me, games };
     },
     // Keeps what a profile lists about a game as its meta: when it was played,
-    // whether it was rated, both players' levels and scores, and a row like DomBot's.
+    // whether it was rated, both players' levels and scores, who won (both names after
+    // a tie) and who resigned, and a row like DomBot's.
     noteGame(r, owner) {
       const names = (r.players || []).map((p) => p.name);
       const other = names.find((n) => n !== owner) || names[1];
       const scores = { [owner]: r.myScore };
-      for (const o of r.opponents || []) scores[o.player.name] = o.score;
+      const winners = r.myRank === 1 ? [owner] : [], resigned = r.myResigned ? [owner] : [];
+      for (const o of r.opponents || []) {
+        scores[o.player.name] = o.score;
+        if (o.rank === 1) winners.push(o.player.name);
+        if (o.resigned) resigned.push(o.player.name);
+      }
       const date = new Date(r.timeMillis);
       const day = `${date.getUTCFullYear()}-${date.toLocaleString("en", { month: "short", timeZone: "UTC" })}-${String(date.getUTCDate()).padStart(2, "0")}`;
       const id = String(r.gameId);
       this.meta[id] = {
         time: date.toISOString(), rated: !!r.rated, players: names,
         levels: { [owner]: Math.round(r.myLevel * 100) / 100, [other]: Math.round(r.opponentLevel * 100) / 100 },
-        scores, row: `${day} | ${names.map((n) => `${n}: ${scores[n]}`).join(", ")}`,
+        scores, winners, resigned, row: `${day} | ${names.map((n) => `${n}: ${scores[n]}`).join(", ")}`,
       };
       return id;
     },

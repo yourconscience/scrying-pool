@@ -62,6 +62,7 @@ type scoutGame struct {
 	Players  []string           `json:"players"`
 	Levels   map[string]float64 `json:"levels"`
 	Scores   map[string]int     `json:"scores"`
+	Winners  []string           `json:"winners"`  // both players after a tie; none in a file fetched before 2026-12-16
 	Expected float64            `json:"expected"` // the player's expected score, from both ratings
 }
 
@@ -386,11 +387,15 @@ func (r *scoutReport) markdown() string {
 					b = v
 				}
 			}
+			iWon, theyWon := slices.Contains(g.Winners, d.Player), slices.ContainsFunc(g.Winners, func(p string) bool { return p != d.Player })
+			if len(g.Winners) == 0 {
+				iWon, theyWon = a >= b, b >= a
+			}
 			switch {
-			case a > b:
-				won++
-			case a == b:
+			case iWon && theyWon:
 				won += 0.5
+			case iWon:
+				won++
 			}
 			expected += g.Expected
 		}
