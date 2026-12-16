@@ -72,7 +72,7 @@ func scoutFile(dir, player string) string { return filepath.Join(dir, "scout-"+s
 // server for: the most it lists.
 const scoutList = 100
 
-// scoutFetch saves what dominion.games in Brave lists about a player: their
+// scoutFetch saves what dominion.games lists about a player: their
 // latest two-player games against people, their profile's summary, yours and
 // your head-to-head record. Then it loads their games, newest first, until n
 // are saved in dir: some games don't load (the server can't, or a player was

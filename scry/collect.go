@@ -21,15 +21,22 @@ import (
 	"github.com/yourconscience/scrying-pool/scry/internal/advisor"
 )
 
-// braveScript opens, finds and closes Brave tabs and runs JavaScript in them:
+// browserApp is the macOS app that has your dominion.games tab: Brave, or the one
+// SCRY_BROWSER names, e.g. "Aside". It needs Chrome's AppleScript commands.
+func browserApp() string { return cmp.Or(os.Getenv("SCRY_BROWSER"), "Brave Browser") }
+
+// browserName is browserApp in messages: "Brave".
+func browserName() string { return strings.TrimSuffix(browserApp(), " Browser") }
+
+// braveScript opens, finds and closes browserApp's tabs and runs JavaScript in them:
 //
 //	open URL | find URL-PREFIX (the tabs' ids, comma-separated) | close TAB-ID | js TAB-ID CODE
 //
-// Brave runs the code in an isolated world, which sees the page but not its
+// The browser runs the code in an isolated world, which sees the page but not its
 // variables; tab.page reaches those through a script element.
 const braveScript = `on run argv
 	set cmd to item 1 of argv
-	tell application "Brave Browser"
+	tell application "BROWSER"
 		if cmd is "open" then
 			if (count of windows) is 0 then make new window
 			set t to make new tab at end of tabs of window 1 with properties {URL:item 2 of argv}
@@ -58,7 +65,7 @@ const braveScript = `on run argv
 end run`
 
 // brave runs braveScript. A call that hangs is most likely waiting on macOS asking
-// whether this program may control Brave.
+// whether this program may control the browser.
 func brave(args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -68,7 +75,8 @@ func brave(args ...string) (string, error) {
 	for i, a := range args {
 		quoted[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(a) + `"`
 	}
-	script := strings.Replace(strings.Replace(braveScript, "on run argv", "on main(argv)", 1), "end run", "end main", 1) +
+	app := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(browserApp())
+	script := strings.NewReplacer("on run argv", "on main(argv)", "end run", "end main", "BROWSER", app).Replace(braveScript) +
 		"\nmain({" + strings.Join(quoted, ", ") + "})"
 	cmd := exec.CommandContext(ctx, "osascript")
 	cmd.Stdin = strings.NewReader(script)
@@ -76,17 +84,17 @@ func brave(args ...string) (string, error) {
 	s := strings.TrimSuffix(string(out), "\n")
 	if err != nil {
 		if strings.Contains(s, "Allow JavaScript from Apple Events") || strings.Contains(s, "JavaScript through AppleScript is turned off") {
-			return "", fmt.Errorf("turn on View > Developer > Allow JavaScript from Apple Events in Brave")
+			return "", fmt.Errorf("turn on View > Developer > Allow JavaScript from Apple Events in %s", browserName())
 		}
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("Brave didn't answer in 2 min: macOS may be asking whether the program that started scry may control Brave (System Settings > Privacy & Security > Automation)")
+			return "", fmt.Errorf("%[1]s didn't answer in 2 min: macOS may be asking whether the program that started scry may control %[1]s (System Settings > Privacy & Security > Automation)", browserName())
 		}
 		return "", fmt.Errorf("osascript: %v: %s", err, s)
 	}
 	return s, nil
 }
 
-// tab is a dominion.games tab in Brave.
+// tab is a dominion.games tab in the browser.
 type tab struct{ id string }
 
 // js runs code in the tab's isolated world and returns its value, which should be a string.
@@ -176,7 +184,7 @@ func (l lastGames) pick(ids []string, players map[string][]string) []string {
 
 // collect saves your latest finished games from dominion.games, or just the games
 // in ids, or just the latest that last names, from both seats. It drives the
-// dominion.games tab in Brave on this Mac (opening one if there is none) with the
+// dominion.games tab in browserApp on this Mac (opening one if there is none) with the
 // capture script, and imports the games not saved in dir yet. It logs in and goes
 // back to the lobby by itself; see captureTab for what stops it.
 func collect(dir string, minTurns int, budget, since time.Duration, ids []string, last lastGames) (err error) {
@@ -372,7 +380,7 @@ func (t tab) login() error {
 	attrs, err := exec.Command("security", "find-generic-password", "-s", "dominion.games").CombinedOutput()
 	m := regexp.MustCompile(`"acct"<blob>="([^"]*)"`).FindSubmatch(attrs)
 	if err != nil || m == nil {
-		return fmt.Errorf("dominion.games isn't logged in in Brave, and the keychain has no dominion.games password to log in with")
+		return fmt.Errorf("dominion.games isn't logged in in %s, and the keychain has no dominion.games password to log in with", browserName())
 	}
 	pw, err := exec.Command("security", "find-generic-password", "-s", "dominion.games", "-w").Output()
 	if err != nil {
@@ -394,12 +402,12 @@ set(u, ` + string(user) + `); set(p, ` + string(pass) + `); b.click(); return "s
 			return nil
 		}
 		if time.Since(t0) > 30*time.Second {
-			return fmt.Errorf("dominion.games isn't logged in in Brave, and its login form didn't show")
+			return fmt.Errorf("dominion.games isn't logged in in %s, and its login form didn't show", browserName())
 		}
 	}
 }
 
-// captureTab finds the dominion.games tab in Brave that's logged in and readies
+// captureTab finds the dominion.games tab in browserApp that's logged in and readies
 // the capture script in it. With no such tab, whatever else is open, it opens one
 // and logs in with the keychain's password (login). It goes back to the lobby from
 // a table or a game (the script's toLobby), and fails when the login fails or another
@@ -413,7 +421,7 @@ func captureTab(cmd string) (t tab, done func(), err error) {
 		}
 	}()
 	if runtime.GOOS != "darwin" {
-		return t, done, fmt.Errorf("%s drives Brave through AppleScript, which needs macOS", cmd)
+		return t, done, fmt.Errorf("%s drives %s through AppleScript, which needs macOS", cmd, browserName())
 	}
 	// the tab that's logged in; only one is, the others offer to kick it
 	found, err := brave("find", "https://dominion.games")
@@ -458,7 +466,7 @@ func captureTab(cmd string) (t tab, done func(), err error) {
 		}
 	}
 	if !st.In && !st.Game && !st.Table {
-		return t, done, fmt.Errorf("dominion.games isn't logged in in Brave; log in there and run %s again", cmd)
+		return t, done, fmt.Errorf("dominion.games isn't logged in in %s; log in there and run %s again", browserName(), cmd)
 	}
 	capture, _ := webFiles.ReadFile("web/capture.js")
 	out, err := t.page(string(capture)+"\nconst C = window.scryCapture;\nreturn C.running ? \"running\" : await C.toLobby();", 2*time.Minute)
