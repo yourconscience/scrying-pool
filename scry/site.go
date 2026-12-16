@@ -123,6 +123,7 @@ func makeProfiles(dir string, players []string) (int, error) {
 	for i, g := range recent.Games {
 		f := *g.Features
 		f.Kingdom, f.Landscapes, f.Roles, f.Took, f.OpeningBuys, f.Opened = nil, nil, nil, nil, nil, nil
+		f.Resigned = ""
 		f.Coins = f.Coins[:min(len(f.Coins), 10)]
 		recent.Games[i].Features = &f
 	}
