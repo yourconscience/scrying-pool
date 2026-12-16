@@ -30,6 +30,14 @@
 #   picks them up.
 set -eu
 
+# the name goes into a remote command and a plist
+case ${SCRY_BROWSER:-} in
+*[!A-Za-z0-9\ ._-]*)
+	echo "SCRY_BROWSER takes an app name of letters, digits, spaces, dots, dashes and underscores" >&2
+	exit 1
+	;;
+esac
+
 if [ -n "${SCRY_HOST:-}" ]; then
 	exec ssh "$SCRY_HOST" "SCRY='${SCRY:-}' SCRY_BROWSER='${SCRY_BROWSER:-}' sh -s -- $*" <"$0"
 fi
