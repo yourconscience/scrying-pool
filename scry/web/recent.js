@@ -82,6 +82,8 @@ function profileRow(id, p, me) {
   const a = scores[mine], b = scores[opp];
   const row = { id, date: String(p.row || "").split(" | ")[0], played: p.time, me: mine, opponent: opp, my_level: levels[mine], opp_level: levels[opp], profile_only: true };
   if (typeof a === "number" && typeof b === "number") Object.assign(row, { result: a > b ? 1 : a === b ? 0.5 : 0, final: [a, b] });
+  const won = p.winners || []; // the one who resigned may have more points
+  if (won.length) row.result = won.length > 1 ? 0.5 : won[0] === mine ? 1 : 0;
   if (row.my_level && row.opp_level) row.chance = winChance(row.my_level, row.opp_level);
   return row;
 }

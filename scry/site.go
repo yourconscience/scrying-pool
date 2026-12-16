@@ -123,6 +123,7 @@ func makeProfiles(dir string, players []string) (int, error) {
 	for i, g := range recent.Games {
 		f := *g.Features
 		f.Kingdom, f.Landscapes, f.Roles, f.Took, f.OpeningBuys, f.Opened = nil, nil, nil, nil, nil, nil
+		f.Resigned = ""
 		f.Coins = f.Coins[:min(len(f.Coins), 10)]
 		recent.Games[i].Features = &f
 	}
@@ -156,7 +157,7 @@ func siteGames(games []*advisor.Features) []*advisor.Features {
 	out := make([]*advisor.Features, len(games))
 	for i, g := range games {
 		f := *g
-		f.ID, f.Me, f.Opponent, f.Played = "", "", "", ""
+		f.ID, f.Me, f.Opponent, f.Played, f.Resigned = "", "", "", "", ""
 		f.Final, f.Landscapes = nil, nil
 		f.Coins = f.Coins[:min(len(f.Coins), 15)]
 		out[i] = &f

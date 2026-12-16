@@ -6,7 +6,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -152,7 +154,7 @@ for (let n = -1; n !== C.seen.length; ) { n = C.seen.length; await C.sleep(1000)
 const rows = C.seen.slice(mark).filter((r) => (r.players || []).length === 2);
 const ids = rows.map((r) => C.noteGame(r, me.name));
 await C.saveState();
-return { me: me.name, ids, players: Object.fromEntries(rows.map((r) => [String(r.gameId), r.players.map((p) => p.name)])) };`
+return { me: me.name, ids, profiles: Object.fromEntries(ids.map((id) => [id, C.meta[id]])), players: Object.fromEntries(rows.map((r) => [String(r.gameId), r.players.map((p) => p.name)])) };`
 
 // lastGames narrows collect to the N latest games, against one player if Against says.
 type lastGames struct {
@@ -212,12 +214,19 @@ func collect(dir string, minTurns int, budget, since time.Duration, ids []string
 			return err
 		}
 		var latest struct {
-			Me      string              `json:"me"`
-			IDs     []string            `json:"ids"`
-			Players map[string][]string `json:"players"`
+			Me       string                  `json:"me"`
+			IDs      []string                `json:"ids"`
+			Profiles map[string]*gameProfile `json:"profiles"`
+			Players  map[string][]string     `json:"players"`
 		}
 		if err := json.Unmarshal(out, &latest); err != nil {
 			return err
+		}
+		// games saved before collect kept who won, or saved by the browser extension
+		for id, p := range latest.Profiles {
+			if err := addProfile(dir, id, p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
 		}
 		if last.N > 0 {
 			latest.IDs = last.pick(latest.IDs, latest.Players)
