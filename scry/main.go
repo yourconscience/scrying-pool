@@ -28,7 +28,7 @@ const usageText = `usage:
   scry bookmarklet [-client]                       print the "Copy log" (or "Copy client tables") bookmark
   scry client save [FILE]                          store client tables copied by the bookmark (stdin if no FILE)
   scry import [-dir DIR] [-min-turns 3] [FILE]     save games exported by the capture script and check each one
-  scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave (macOS), or just these
+  scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave or $SCRY_BROWSER (macOS), or just these
   scry collect -other N [GAME ...]                 load saved games from the second seat too, so they name both players' cards
   scry scout [-n 25] [-offline] [-json] PLAYER     load a player's latest games and compare their play with yours
   scry games [PLAYER] [--last 10 | --ids ID ...]   report on your latest games or the games you name (-offline, -json)

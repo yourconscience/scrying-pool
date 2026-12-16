@@ -6,12 +6,13 @@
 #   tools/collect.sh -other 3 ID ID ID      any other collect arguments
 #   SCRY_HOST=HOST tools/collect.sh         on another Mac, over ssh
 #   SCRY=PATH tools/collect.sh              another binary; see the grant below
+#   SCRY_BROWSER=Aside tools/collect.sh     another browser than Brave
 #
 # It runs as a launchd job because plain `scry collect` breaks in these ways:
 #
-# - Over ssh, osascript can't control Brave and the keychain refuses the password
+# - Over ssh, osascript can't control the browser and the keychain refuses the password
 #   (`security` exits 36). A job in the user's gui domain has both.
-# - macOS grants "control Brave" per binary path. A binary at a new path asks on
+# - macOS grants "control Brave" (or another browser) per binary path. A binary at a new path asks on
 #   the screen, hangs for 2 minutes when nobody answers, and stays denied after
 #   that. So keep to a path that has the grant, ~/.local/bin/scry by default, and
 #   replace the binary in place: the grant stays through rebuilds.
@@ -30,7 +31,7 @@
 set -eu
 
 if [ -n "${SCRY_HOST:-}" ]; then
-	exec ssh "$SCRY_HOST" "SCRY='${SCRY:-}' sh -s -- $*" <"$0"
+	exec ssh "$SCRY_HOST" "SCRY='${SCRY:-}' SCRY_BROWSER='${SCRY_BROWSER:-}' sh -s -- $*" <"$0"
 fi
 
 SCRY=${SCRY:-$HOME/.local/bin/scry}
@@ -61,7 +62,7 @@ mkdir -p "$(dirname "$log")"
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
 <key>RunAtLoad</key><true/>
-<key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string><key>SCRY_BROWSER</key><string>${SCRY_BROWSER:-}</string></dict>
 <key>StandardOutPath</key><string>$log</string>
 <key>StandardErrorPath</key><string>$log</string>
 <key>ProgramArguments</key><array><string>$SCRY</string><string>collect</string>
