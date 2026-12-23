@@ -94,18 +94,30 @@ To run it every morning and publish on Sundays, put two launchd agents in `~/Lib
 
 ## Saving each game as it ends
 
-The extension in `extension/` saves every game you finish on dominion.games, with no replay: the log as the game showed it to you, the score screen, the kingdom and both players. It works in Brave, Chrome and other Chromium browsers.
+The extension in `extension/` hands every game you finish on dominion.games to the app on this computer, with no replay: the log as the game showed it to you, the score screen, the kingdom and both players. Its toolbar button then shows the game's lead by turn, what stood out and the other games of that day, and opens the review on the app's Games page. It's for Aside, Brave, Chrome and other Chromium browsers.
 
-1. Open `brave://extensions` (`chrome://extensions` in Chrome), turn on Developer mode, click **Load unpacked** and pick the `extension` folder of this repository.
-2. Its toolbar button sets the folder, inside the browser's download folder (`scrying-pool` by default), and what to save: `ID.jsonl` for `scry import` (on by default) and `ID.log`, the log alone (off). It lists the games saved so far, and its badge counts new ones. A game counts as saved once its files have finished downloading; one that failed is listed apart, with a **Save again** button.
-3. After playing: `cat ~/Downloads/scrying-pool/*.jsonl | scry import`. Importing a game again replaces it.
+1. Open the browser's extensions page (`brave://extensions`, `chrome://extensions`), turn on Developer mode, click **Load unpacked** and pick the `extension` folder of this repository. Reload the dominion.games tab.
+2. Keep `scry web` running. To start it at login, put a launchd agent in `~/Library/LaunchAgents` that runs `scry web` with `RunAtLoad` and `KeepAlive`, and load it with `launchctl bootstrap gui/$(id -u) FILE`. With 850 saved games it takes about 140 MB, and 870 MB for the few seconds it reads them.
 
-- Browsers let an extension write only inside the download folder, so the folder can't be elsewhere. If the browser asks where to save each download, it asks for these files too.
+- A game that ends while the app isn't running waits in the extension. It goes out with the next game, when the browser starts or when you press the button. One the app refuses stays, with the reason in the popup.
+- While a game is on, the button shows no reviews: the dominion.games Terms of Service and the League's rules allow no outside help during a game.
 - When the server reports the game finished (the client's `tableService.gameResult`), it reads the game: the log from the client's log model, which outlives the log panel, the score screen, and each player's final score into the row. A game that was already finished when the page loaded is skipped. So are games while `scry collect` or `scry scout` is replaying games in the tab, and games with the bot (Lord Rattington) in a seat.
-- The first version waited for the score screen and the log panel together, and saved nothing on 2026-11-22: once a live game ends, the log panel may be gone.
 - The log names your own cards and has the game's last move, which a replay misses. Its header names both players' rating levels (`0	johnHatrick|: 54.13`), which go into the score file, so the report shows a win chance. The date is when the game ended.
-- With Brave's "Ask where to save each file before downloading" on (brave://settings/downloads), each file opens a save dialog: extensions can't skip it. The files go out as `application/octet-stream`, because with `application/json` Brave renamed `ID.jsonl` to `ID.json`.
-- `scry collect` skips a game already imported this way.
+- `scry collect` skips a game already saved this way.
+
+## The Games page on your phone
+
+`scry web` answers only at localhost or an IP address. To open it from a phone on the same tailnet, name the computer's tailnet host and let Tailscale serve it; nobody outside the tailnet can open it:
+
+```bash
+scry web -host mac.example.ts.net
+```
+
+```bash
+tailscale serve --bg --https=8765 http://127.0.0.1:8765
+```
+
+Then open `https://mac.example.ts.net:8765`.
 
 ## Scouting an opponent
 

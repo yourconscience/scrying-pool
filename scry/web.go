@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,9 +30,13 @@ import (
 //go:embed web
 var webFiles embed.FS
 
+// allowedHost is a name besides localhost the app answers to (scry web -host),
+// for a private proxy such as Tailscale Serve.
+var allowedHost string
+
 func serve(addr string, timeout time.Duration) error {
 	fmt.Printf("Scrying Pool web UI: http://%s\n", addr)
-	go loadCorpus() // read the saved games now, so the Profiles page doesn't wait for them
+	go loadCorpus() // read the saved games now, so the pages don't wait for them
 	return http.ListenAndServe(addr, newHandler(timeout))
 }
 
@@ -176,6 +181,7 @@ func newHandler(timeout time.Duration) http.Handler {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
+		go loadCorpus() // so the review of this game is ready when the page asks
 		writeJSON(w, 200, map[string]any{"id": g.ID, "problems": res.Problems})
 	})
 	// The Recent games page passes on what your profile lists about games that
@@ -222,7 +228,7 @@ func newHandler(timeout time.Duration) http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"href": bookmarklet(bookmarkSource(name, "http://"+r.Host))})
 	})
-	// The Last games page: a report from the saved games, and a run of `scry games`
+	// The Games page: a report from the saved games, and a run of `scry games`
 	// that loads the missing ones in the dominion.games tab.
 	mux.HandleFunc("GET /api/report", localOnly(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -262,8 +268,9 @@ func newHandler(timeout time.Duration) http.Handler {
 		writeJSON(w, 200, loadStatus())
 	}))
 	mux.HandleFunc("POST /api/report/load", localOnly(func(w http.ResponseWriter, r *http.Request) {
-		// Only our own page may start a run: it drives the dominion.games tab.
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+		// Only our own page may start a run: it drives the dominion.games tab. The
+		// -host proxy serves it over https.
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host && (allowedHost == "" || o != "https://"+r.Host) {
 			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
 			return
 		}
@@ -393,7 +400,7 @@ func localOnly(h http.HandlerFunc) http.HandlerFunc {
 		if err != nil {
 			host = r.Host
 		}
-		if host != "localhost" && net.ParseIP(strings.Trim(host, "[]")) == nil {
+		if host != "localhost" && (allowedHost == "" || host != allowedHost) && net.ParseIP(strings.Trim(host, "[]")) == nil {
 			writeJSON(w, 403, map[string]string{"error": "open the app at localhost or 127.0.0.1"})
 			return
 		}
@@ -436,7 +443,7 @@ func pastedGames(text, me string) (ids []string, opponent string, bot []botPlaye
 	return ids, opponent, bot
 }
 
-// reportLast reads how many latest games the Last games page asks for: 10 unless
+// reportLast reads how many latest games the Games page asks for: 10 unless
 // it says, and no more than the server lists.
 func reportLast(s string) int {
 	n, err := strconv.Atoi(s)
@@ -446,7 +453,7 @@ func reportLast(s string) int {
 	return min(n, 100)
 }
 
-// loadRun is the Last games page's run of `scry games`. There's one at a time, as
+// loadRun is the Games page's run of `scry games`. There's one at a time, as
 // it drives the one dominion.games tab.
 type loadRun struct {
 	Started string   `json:"started,omitempty"`
@@ -538,12 +545,13 @@ func scoutGames(s string) int {
 	return min(n, scoutList)
 }
 
-// allowGamePost lets our own pages and the dominion.games tab post games.
+// allowGamePost lets our own pages, the dominion.games tab and the browser
+// extension post games.
 func allowGamePost(w http.ResponseWriter, r *http.Request) bool {
-	switch o := r.Header.Get("Origin"); o {
-	case "", "http://" + r.Host:
+	switch o := r.Header.Get("Origin"); {
+	case o == "", o == "http://"+r.Host, strings.HasPrefix(o, "chrome-extension://"):
 		return true
-	case "https://dominion.games":
+	case o == "https://dominion.games":
 		w.Header().Set("Access-Control-Allow-Origin", o)
 		w.Header().Set("Vary", "Origin")
 		return true
@@ -616,6 +624,7 @@ func loadCorpus() (*corpus, error) {
 		return nil, err
 	}
 	corpusCache = &corpus{stamp: newest, account: account, profiles: profiles, features: features, insights: map[string]*advisor.Insights{}}
+	debug.FreeOSMemory() // the parsed logs take hundreds of MB, the features little
 	return corpusCache, nil
 }
 

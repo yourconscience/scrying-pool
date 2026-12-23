@@ -1,0 +1,24 @@
+/* The palette of the app's pages (scry/web/insights.css). */
+:root { --bg: #eff0f2; --panel: #fff; --ink: #0e1014; --muted: #575c66; --rule: #d6d9de; --axis: #a7acb6; --hover: #e6e8ec; --up: #0f9a6c; --down: #e85d22; --up-ink: #08704e; --down-ink: #b0400f; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d0e11; --panel: #1a1c21; --ink: #f5f6f8; --muted: #a3a8b2; --rule: #2b2e35; --axis: #4b4f59; --hover: #22252b; --up: #2cc995; --down: #ff8550; --up-ink: #6fe3b8; --down-ink: #ffab85; } }
+body { margin: 0; width: 360px; box-sizing: border-box; padding: 14px; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+#waiting { margin-top: 10px; }
+button { font: inherit; color: inherit; text-align: left; border: 0; background: var(--panel); cursor: pointer; }
+button:hover { background: var(--hover); }
+button:focus-visible { outline: 2px solid var(--up); outline-offset: 1px; }
+.last { display: block; width: 100%; border-radius: 12px; padding: 12px 14px; }
+.last b { display: block; font-size: 18px; line-height: 1.25; }
+.last svg { display: block; width: 100%; height: 72px; margin: 10px 0; }
+.last ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.last li { padding-left: 10px; border-left: 3px solid var(--axis); }
+.last .good { border-color: var(--up); } .last .bad { border-color: var(--down); }
+.u { fill: var(--up); } .d { fill: var(--down); } .z { stroke: var(--axis); vector-effect: non-scaling-stroke; }
+h2 { font-size: 15px; margin: 14px 2px 6px; display: flex; justify-content: space-between; }
+.games { border-radius: 12px; overflow: hidden; }
+.games button { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; width: 100%; min-height: 40px; align-items: center; padding: 4px 14px; }
+.win { color: var(--up-ink); font-weight: 700; } .loss { color: var(--down-ink); font-weight: 700; } .tie { color: var(--muted); font-weight: 700; }
+.all { width: 100%; min-height: 44px; margin-top: 12px; border-radius: 10px; text-align: center; font-weight: 600; background: var(--ink); color: var(--bg); }
+.all:hover { background: var(--ink); opacity: 0.88; }
+code { font-size: 13px; }

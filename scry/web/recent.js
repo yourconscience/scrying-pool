@@ -16,10 +16,8 @@
 const $ = (id) => document.getElementById(id);
 const STATIC = document.querySelector('meta[name="scry-data"]').content === "static";
 if (STATIC) {
-  // the hosted site has Profiles as its index; the app's other pages aren't there
+  // the hosted site lacks the app's other pages: hide their links
   document.body.classList.add("static");
-  document.querySelector(".top .brand").href = "./";
-  document.querySelector('.top a[href="insights.html"]').href = "./";
 }
 const DG = "https://dominion.games";
 const LATEST = 25; // a dominion.games profile lists 25 games
