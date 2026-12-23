@@ -69,11 +69,14 @@ type swingView struct {
 	Text      string `json:"text"`
 }
 
-// gapPoint is the VP gap (yours minus theirs) after one player's turn.
+// gapPoint is the VP gap (yours minus theirs) after one player's turn, with
+// that turn's $ and what the player bought and gained.
 type gapPoint struct {
-	Turn int  `json:"turn"`
-	Mine bool `json:"mine"`
-	Gap  int  `json:"gap"`
+	Turn   int    `json:"turn"`
+	Mine   bool   `json:"mine"`
+	Gap    int    `json:"gap"`
+	Coins  int    `json:"coins"`
+	Gained string `json:"gained,omitempty"`
 }
 
 type point struct {
@@ -263,7 +266,7 @@ func matchViewOf(client *cartographer.Client, s *advisor.Saved, turns []cartogra
 	}
 	best, move := -1, 0
 	for i, t := range turns {
-		v.Gap = append(v.Gap, gapPoint{Turn: t.Number, Mine: t.Player == me, Gap: gap(i)})
+		v.Gap = append(v.Gap, gapPoint{Turn: t.Number, Mine: t.Player == me, Gap: gap(i), Coins: t.Coins, Gained: cardList(append(slices.Clone(t.Bought), t.Gained...))})
 		if d := gap(i) - gap(i-1); abs(d) > abs(move) {
 			best, move = i, d
 		}

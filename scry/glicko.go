@@ -11,7 +11,7 @@ import (
 )
 
 // The community's Dominion Card Glicko ratings (tools/glicko), for the
-// Profiles page's openings: how strong a card is against others of its cost.
+// Stats page's openings: how strong a card is against others of its cost.
 //
 //go:embed cards/glicko.json
 var glickoJSON []byte

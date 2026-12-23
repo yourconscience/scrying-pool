@@ -22,6 +22,7 @@
   let panelLog = []; // the log panel's lines, copied every tick while it shows
   let pending = null; // a finished game waiting for its score screen: {result, since}
   let started = false;
+  let liveSent = 0; // when the extension last heard that a game is on
 
   // The client's log updates carry the game object; keep the latest one.
   const hook = () => {
@@ -124,6 +125,13 @@
     const panel = lines([...document.querySelectorAll(".log-scroll-container .log-line")]);
     if (panel.length) panelLog = panel;
     if (window.scryCapture && window.scryCapture.running) return;
+    // while a game is on, the extension's button shows no reviews
+    const shown = (/Game #(\d+)/.exec(panel[0] || "") || [])[1];
+    const live = !!shown && !(r && String(r.gameId) === shown) && !seats(panel).includes(bot);
+    if (live ? Date.now() - liveSent > 10000 : liveSent) {
+      liveSent = live ? Date.now() : 0;
+      window.postMessage({ scrySaveLogs: "live", live }, location.origin);
+    }
     if (r && !done.has(String(r.gameId))) {
       done.add(String(r.gameId));
       pending = { result: r, since: Date.now() };

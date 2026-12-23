@@ -1,6 +1,6 @@
 # Match review: what went well and what went badly (design)
 
-Back to the [README](../README.md). It extends the [match report](match-report.md); `scry games` and the Last games page carry it.
+Back to the [README](../README.md). It extends the [match report](match-report.md); `scry games` and the Games page carry it.
 
 Status: built on 2026-11-12. The rules were measured the same day over 549 saved games of one player (509 decided) with one-off scripts that aren't in the repo. The rendered page has not been seen by the author: the checks below ran the page script against real output with a stub DOM, not in a browser.
 

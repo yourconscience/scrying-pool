@@ -4,7 +4,7 @@
 
 <p><b>Replay your finished Dominion Online games and see what wins them.</b></p>
 
-<p><a href="https://yourconscience.github.io/scrying-pool/"><b>Open the live profile page</b></a></p>
+<p><a href="https://yourconscience.github.io/scrying-pool/"><b>Open the live page</b></a></p>
 
 </div>
 
@@ -49,9 +49,9 @@ Profiles are built from games saved on your computer, so this part runs locally.
    scry web
    ```
 
-2. Save your finished games: one with the **Scry game** bookmark on the Analyze page, your 25 latest with the **Recent games** bookmark, many with the capture script, or each game as it ends with the browser extension. [Loading games](docs/capture.md) walks you through them.
-3. Your profile appears on the app's Profiles page. To put it on the live page, follow [site-data/README.md](site-data/README.md).
-4. After a bad run, the app's **Last games** page or `scry games --last 10` reports on your latest games: score against expected, against your usual, and game by game. `scry games OPPONENT --ids ID ...` or the page's game numbers box shows one match: points by source, final decks, the ending and the swing in each game, what went well and badly, and what repeated ([Match reports](docs/match-report.md), [Match review](docs/match-review.md)).
+2. Add the [browser extension](docs/capture.md#saving-each-game-as-it-ends): it saves each game as it ends, and its button shows the review. For older games there are bookmarks and a capture script; [Loading games](docs/capture.md) walks you through them.
+3. The app's Games page lists every saved game by day and match, with the review of each. Your profile is on the Stats page. To put it on the live page, follow [site-data/README.md](site-data/README.md).
+4. In the terminal, `scry games --last 10` reports on your latest games: score against expected, against your usual, and game by game. `scry games OPPONENT --ids ID ...` or a match on the Games page shows one match: points by source, final decks, the ending and the swing in each game, what went well and badly, and what repeated ([Match reports](docs/match-report.md), [Match review](docs/match-review.md)).
 5. Before a match, `scry scout PLAYER`, or the Scout page in `scry web`, loads your opponent's latest games and sets their openings, cards and styles beside yours ([Scouting an opponent](docs/capture.md#scouting-an-opponent)).
 
 ## Good to know

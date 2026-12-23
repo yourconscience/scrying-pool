@@ -183,7 +183,7 @@ var (
 	scoutMu  sync.Mutex
 	scoutNow = scoutRun{Log: []string{}}
 	// startMu lets one page start a run at a time, so that a Scout run and a
-	// Last games run can't both take the tab.
+	// Games page run can't both take the tab.
 	startMu sync.Mutex
 )
 
@@ -193,7 +193,7 @@ func startScout(player, dir string, n int) error {
 	startMu.Lock()
 	defer startMu.Unlock()
 	if loadStatus().Running {
-		return errors.New("the Last games page is loading games")
+		return errors.New("the Games page is loading games")
 	}
 	scoutMu.Lock()
 	defer scoutMu.Unlock()

@@ -51,10 +51,8 @@ function showError(msg) {
 }
 
 if (STATIC) {
-  // the hosted site has Profiles as its index and this page; the app's other pages aren't there
+  // the hosted site lacks the app's other pages: hide their links
   document.body.classList.add("static");
-  document.querySelector(".top .brand").href = "./";
-  document.querySelector('.top a[href="insights.html"]').href = "./";
   $("ask-row").hidden = true;
   $("paste-box").open = true;
   $("static-note").hidden = false;
