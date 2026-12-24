@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Scrying Pool",
+  "version": "0.2.0",
+  "description": "Saves every dominion.games game you finish to Scrying Pool on this computer and opens its review.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://dominion.games/*"], "js": ["page.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://dominion.games/*"], "js": ["relay.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Scrying Pool" }
+}

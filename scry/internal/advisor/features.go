@@ -23,15 +23,16 @@ type Features struct {
 
 	First bool `json:"first"` // Me took the first turn
 
-	Result float64 `json:"result"` // 1 win, 0.5 tie, 0 loss: the row's scores, else the computed VP
+	Result float64 `json:"result"` // 1 win, 0.5 tie, 0 loss: the server's result, else the row's scores, else the computed VP
 	MyVP   int     `json:"my_vp"`
 	OppVP  int     `json:"opp_vp"`
 	Final  []int   `json:"final,omitempty"` // the row's scores, Me's first, when it has them
 	// the computed VP equal the row's scores; when they don't, usually the game's
 	// last decision (often the final buy) is missing from the loaded log
 	Complete bool   `json:"complete"`
-	Ending   string `json:"ending"` // provinces | piles | resign, by the rule below
-	Turns    int    `json:"turns"`  // Me's turns
+	Ending   string `json:"ending"`             // provinces | piles | resign: resign when the server said so, else by the rule below
+	Resigned string `json:"resigned,omitempty"` // who resigned, when the server said
+	Turns    int    `json:"turns"`              // Me's turns
 
 	Kingdom    []string        `json:"kingdom"`
 	Landscapes []string        `json:"landscapes"`
@@ -58,6 +59,9 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 	}
 	vp := client.Score(g, cartographer.ScoreInput{Landscapes: client.Landscapes(s.Score)})
 	end := ending(g.Supply(client))
+	if s.Resigned != "" { // the Supply can look finished when a player resigns
+		end = "resign"
+	}
 	roles := map[string]bool{}
 	for _, card := range s.Kingdom {
 		var types []string
@@ -80,7 +84,7 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 		opp := g.Players[1-k]
 		f := &Features{ID: s.ID, Date: date, Me: me, Opponent: opp, Played: played, MyLevel: levels[me], OppLevel: levels[opp],
 			Kingdom: s.Kingdom, Landscapes: s.Landscapes,
-			Roles: roles, Took: map[string]bool{}, Ending: end, MyVP: vp[me].Total(), OppVP: vp[opp].Total()}
+			Roles: roles, Took: map[string]bool{}, Ending: end, Resigned: s.Resigned, MyVP: vp[me].Total(), OppVP: vp[opp].Total()}
 		if len(s.Original) > 0 {
 			f.First = s.Original[0] == me // seat 1 is the first original player's
 		}
@@ -92,11 +96,15 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 				mine, theirs = a, b
 			}
 		}
+		iWon, theyWon := slices.Contains(s.Winners, me), slices.Contains(s.Winners, opp)
+		if !iWon && !theyWon { // no server result: the one who resigned may have more points
+			iWon, theyWon = mine >= theirs, theirs >= mine
+		}
 		switch {
-		case mine > theirs:
-			f.Result = 1
-		case mine == theirs:
+		case iWon && theyWon:
 			f.Result = 0.5
+		case iWon:
+			f.Result = 1
 		}
 		for _, t := range turns {
 			for card, n := range t.Decks[me] {

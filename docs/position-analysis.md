@@ -34,7 +34,7 @@ Other weak spots:
 - **Roles are presence flags.** A role says a kingdom card can do something, not what the player built. The research of 2026-10-23 found that presence doesn't separate winners from losers: 84% of winners and 84% of losers took a trasher from the kingdom.
 - **Landscapes have no roles.** Bonfire, Gamble, Looting and Collection's on-gain tokens are invisible to the per-play measure.
 - **Draw luck counts only treasure,** so a deck that pays with Actions looks unlucky. It barely predicts the result: 58% against 60%.
-- **The result comes from the row's scores.** 37 games read as ties, and some are really resignations (185440400 is 0-0 at t8). Who resigned isn't saved.
+- **The result comes from the row's scores.** 37 games read as ties, and some are really resignations (185440400 is 0-0 at t8). Who resigned is saved only for games listed since 2026-12-16.
 
 ## What the sources say
 
@@ -201,7 +201,7 @@ The verdict "draw / deck / unclear" gives way to three lines: plan, clock, hands
 
 ## Data fixes
 
-- **Real results.** Check whether the server's profile result names the winner or who resigned, which needs a logged-in look, and save it. Until then a resignation is read from the scores.
+- **Real results.** Done on 2026-12-16: the server's profile result gives each player's rank and whether they resigned, and `scry` saves both. Games the server no longer lists (it lists the 100 latest) are still read from the scores.
 - **Second seats.** On 2026-11-13, 342 of 550 saved games have them, and the server won't replay 3. The nightly run takes the 100 latest without them, but after the first nights it merged 34, 19, 8, 6 and 6: the same 94 games fail every night and fill the batch, so the 111 older ones are never reached.
 - **Other players' games.** Scout a few hundred games of stronger players, to test the evaluation outside one player's games.
 - **Logs that end differently.** In 91 of those 94 the logs part within 32 lines of the end, where one seat's log stops a few lines early; 3 part hundreds of lines before it. Merge up to the parting line when no turn starts after it, and mark a game that still fails so it isn't tried every night (#50).

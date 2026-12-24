@@ -25,7 +25,7 @@ type gamesAsk struct {
 	IDs      []string
 }
 
-// gamesReport is `scry games` and the Last games page: what happened in some of
+// gamesReport is `scry games` and the Games page: what happened in some of
 // your games, against what your rating levels predicted and your usual play.
 type gamesReport struct {
 	Me           string       `json:"me"`

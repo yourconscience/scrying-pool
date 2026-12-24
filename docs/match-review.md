@@ -1,6 +1,6 @@
 # Match review: what went well and what went badly (design)
 
-Back to the [README](../README.md). It extends the [match report](match-report.md); `scry games` and the Last games page carry it.
+Back to the [README](../README.md). It extends the [match report](match-report.md); `scry games` and the Games page carry it.
 
 Status: built on 2026-11-12. The rules were measured the same day over 549 saved games of one player (509 decided) with one-off scripts that aren't in the repo. The rendered page has not been seen by the author: the checks below ran the page script against real output with a stub DOM, not in a browser.
 
@@ -64,7 +64,7 @@ The rule thresholds sit at the top of `scry/matchview.go`. The measurement is fo
 
 ## What a resignation can and cannot tell
 
-A game with no Province or three-pile ending in the log is read as a resignation, as the rest of `scry` reads it, and about a third of the games (174 of 509 decided) are. It may also be a log that stops before the last decision. The log doesn't say who resigned, so the ending line gives the last turn's number and the score and does not name anyone. The two rules that read the last turn skip these games, and the games whose supply shows Provinces or piles left on the table (the ending line says they may have been resigned), and any game whose computed score differs from the row's (the last decision is missing): such a game carries a note with both pairs of numbers.
+A game with no Province or three-pile ending in the log is read as a resignation, as the rest of `scry` reads it, and about a third of the games (174 of 509 decided) are. It may also be a log that stops before the last decision. When the server listed the game (`# winner:` and `# resigned:` in the score file), the ending line says who resigned and nothing is doubtful. The log alone doesn't say who resigned, so for other games the ending line gives the last turn's number and the score and does not name anyone. The two rules that read the last turn skip these games, and the games whose supply shows Provinces or piles left on the table (the ending line says they may have been resigned), and any game whose computed score differs from the row's (the last decision is missing): such a game carries a note with both pairs of numbers.
 
 ## Input
 

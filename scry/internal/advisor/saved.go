@@ -77,6 +77,8 @@ type Saved struct {
 	Kingdom    []string
 	Landscapes []string
 	Scores     map[string]int // final scores from the row, when it has them
+	Winners    []string       // who won, both players after a tie, when the server said
+	Resigned   string         // who resigned, when the server said
 	Score      string         // the whole score file
 	Game       *cartographer.Game
 }
@@ -141,6 +143,10 @@ func loadFiles(client *cartographer.Client, files []string) ([]*Saved, error) {
 		}
 		s.Game = g
 		s.Scores, _ = RowScores(s.Row)
+		if v := Header(string(score), "winner"); v != "" {
+			s.Winners = strings.Split(v, " / ")
+		}
+		s.Resigned = Header(string(score), "resigned")
 		out = append(out, s)
 	}
 	return out, nil

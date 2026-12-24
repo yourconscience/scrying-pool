@@ -62,6 +62,7 @@ type scoutGame struct {
 	Players  []string           `json:"players"`
 	Levels   map[string]float64 `json:"levels"`
 	Scores   map[string]int     `json:"scores"`
+	Winners  []string           `json:"winners"`  // both players after a tie; none in a file fetched before 2026-12-16
 	Expected float64            `json:"expected"` // the player's expected score, from both ratings
 }
 
@@ -71,7 +72,7 @@ func scoutFile(dir, player string) string { return filepath.Join(dir, "scout-"+s
 // server for: the most it lists.
 const scoutList = 100
 
-// scoutFetch saves what dominion.games in Brave lists about a player: their
+// scoutFetch saves what dominion.games lists about a player: their
 // latest two-player games against people, their profile's summary, yours and
 // your head-to-head record. Then it loads their games, newest first, until n
 // are saved in dir: some games don't load (the server can't, or a player was
@@ -182,7 +183,7 @@ var (
 	scoutMu  sync.Mutex
 	scoutNow = scoutRun{Log: []string{}}
 	// startMu lets one page start a run at a time, so that a Scout run and a
-	// Last games run can't both take the tab.
+	// Games page run can't both take the tab.
 	startMu sync.Mutex
 )
 
@@ -192,7 +193,7 @@ func startScout(player, dir string, n int) error {
 	startMu.Lock()
 	defer startMu.Unlock()
 	if loadStatus().Running {
-		return errors.New("the Last games page is loading games")
+		return errors.New("the Games page is loading games")
 	}
 	scoutMu.Lock()
 	defer scoutMu.Unlock()
@@ -386,11 +387,15 @@ func (r *scoutReport) markdown() string {
 					b = v
 				}
 			}
+			iWon, theyWon := slices.Contains(g.Winners, d.Player), slices.ContainsFunc(g.Winners, func(p string) bool { return p != d.Player })
+			if len(g.Winners) == 0 {
+				iWon, theyWon = a >= b, b >= a
+			}
 			switch {
-			case a > b:
-				won++
-			case a == b:
+			case iWon && theyWon:
 				won += 0.5
+			case iWon:
+				won++
 			}
 			expected += g.Expected
 		}
