@@ -523,7 +523,7 @@ func captureGames(t tab, todo []string, dir string, minTurns int, budget time.Du
 	// each tick reads the run and the games finished since the last one, which go
 	// to the games folder at once: a run that dies keeps what it loaded
 	taken := map[string]bool{} // keys already imported this run
-	for t0, lost := time.Now(), 0; ; time.Sleep(20 * time.Second) {
+	for t0, lost, failed := time.Now(), 0, 0; ; time.Sleep(20 * time.Second) {
 		var rest []string
 		for _, k := range keys {
 			if !taken[k] {
@@ -534,8 +534,11 @@ func captureGames(t tab, todo []string, dir string, minTurns int, budget time.Du
 		out, err := t.page(`const C = window.scryCapture;
 if (!C) return null;
 return Object.assign(C.status(), { fresh: `+string(pending)+`.filter((id) => (C.results[id] || {}).status === "ok") });`, time.Minute)
-		if err != nil {
-			return err
+		if err != nil { // a tab that reloads mid-call doesn't answer: ask again
+			if failed++; failed > 3 {
+				return err
+			}
+			continue
 		}
 		if string(out) == "null" { // the tab was reloaded: the script is gone, the stored queue isn't
 			if lost++; lost > 5 {
@@ -550,7 +553,15 @@ return Object.assign(C.status(), { fresh: `+string(pending)+`.filter((id) => (C.
 		if err := json.Unmarshal(out, &status); err != nil {
 			return err
 		}
-		if err := importFresh(t, status.Fresh, dir, minTurns); err != nil {
+		recs, err := freshRecords(t, status.Fresh)
+		if err != nil { // the same reload, between the poll and the records
+			if failed++; failed > 3 {
+				return err
+			}
+			continue
+		}
+		failed = 0
+		if err := importFresh(recs, dir, minTurns); err != nil {
 			return err
 		}
 		for _, k := range status.Fresh {
@@ -599,7 +610,7 @@ func reinject(t tab) error {
 		}
 	}
 	if !st.In && !st.Game && !st.Table {
-		return fmt.Errorf("dominion.games isn't logged in in Brave; log in there and run again")
+		return fmt.Errorf("dominion.games isn't logged in in %s; log in there and run again", browserName())
 	}
 	capture, _ := webFiles.ReadFile("web/capture.js")
 	out, err := t.page(string(capture)+"\nconst C = window.scryCapture;\nconst s = await C.toLobby();\nif (s) return s;\nawait C.resume();\nreturn \"resumed\";", 2*time.Minute)
@@ -615,10 +626,27 @@ func reinject(t tab) error {
 	return nil
 }
 
-// importFresh imports the tab's games with these keys, a few at a time through one
-// file for importGames.
-func importFresh(t tab, keys []string, dir string, minTurns int) error {
-	if len(keys) == 0 {
+// freshRecords reads the tab's games with these keys, a few at a time.
+func freshRecords(t tab, keys []string) ([]json.RawMessage, error) {
+	var all []json.RawMessage
+	for part := range slices.Chunk(keys, 10) {
+		ids, _ := json.Marshal(part)
+		out, err := t.page("return "+string(ids)+".map((id) => window.scryCapture.results[id].record);", time.Minute)
+		if err != nil {
+			return nil, err
+		}
+		var recs []json.RawMessage
+		if err := json.Unmarshal(out, &recs); err != nil {
+			return nil, err
+		}
+		all = append(all, recs...)
+	}
+	return all, nil
+}
+
+// importFresh imports these records through one file for importGames.
+func importFresh(recs []json.RawMessage, dir string, minTurns int) error {
+	if len(recs) == 0 {
 		return nil
 	}
 	f, err := os.CreateTemp("", "scry-collect-*.jsonl")
@@ -627,22 +655,9 @@ func importFresh(t tab, keys []string, dir string, minTurns int) error {
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	for ok := keys; len(ok) > 0; {
-		n := min(10, len(ok))
-		part, _ := json.Marshal(ok[:n])
-		ok = ok[n:]
-		out, err := t.page("return "+string(part)+".map((id) => window.scryCapture.results[id].record);", time.Minute)
-		if err != nil {
+	for _, r := range recs {
+		if _, err := f.Write(append(r, '\n')); err != nil {
 			return err
-		}
-		var recs []json.RawMessage
-		if err := json.Unmarshal(out, &recs); err != nil {
-			return err
-		}
-		for _, r := range recs {
-			if _, err := f.Write(append(r, '\n')); err != nil {
-				return err
-			}
 		}
 	}
 	if err := f.Close(); err != nil {
