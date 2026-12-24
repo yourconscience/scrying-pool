@@ -2,7 +2,7 @@
 
 Back to the [README](../README.md).
 
-Status: `scry games` and the Last games page in `scry web` are built; `scry match OPPONENT` and `-scout N` are not. Feedback welcome on the commands, the template and the draw-luck rule.
+Status: `scry games` and the Games page in `scry web` are built, and [match review](match-review.md) adds points by source, final decks, the ending, the swing and went-well / went-badly points to each game; `scry match OPPONENT` and `-scout N` are not. Feedback welcome on the commands, the template and the draw-luck rule.
 
 After a league match you want one command that loads the match's games and says, compactly: who was favoured, what each kingdom offered, what happened in each game, and whether a loss came from the draw or from the deck. Today that takes `scry match`, copying ids by hand, `scry collect ID...`, then `scry review` per game and reading three reports.
 
@@ -89,13 +89,16 @@ The question after a loss is often "bad hands or bad deck?". The report answers 
 
 Limits, said in the report itself: it counts treasure only, so a deck that pays with Caravan, coin tokens or action $ looks unlucky when it isn't, and draw cards change the hand size. The starting hand is the `hand` zone at the end of the player's previous turn in `g.Turns()`, but only for the first player's seat: the loader sits there, and the other seat's hands are hidden. So when the opponent went first, my hands are unknown and the report compares $ per turn instead, saying so. A log merged from both seats (`docs/capture.md`) names both players' hands. Checked on the heth match: game 1 (heth first) shows heth's hands and none of mine.
 
-## The Last games page
+## The Games page
 
-`scry web` has a local-only page, `games.html`, for the same report: a number of games, an optional player, or game numbers.
+The start page of `scry web` and of the live site: every saved game by day and match on the left, the review of the one you pick on the right.
 
-- **Show** calls `GET /api/report?last=&opponent=&ids=`, which builds the report from the saved games and returns it as JSON. It never opens dominion.games.
-- **Load the missing ones** calls `POST /api/report/load`, which runs `scry games` in a process of its own, one run at a time, and `GET /api/report/load` follows it. It logs in and goes back to the lobby as `collect` does, then takes the tab over until it's done.
-- The page and its assets stay out of `scry site`, so the live site doesn't have it. The API answers only requests addressed to localhost or an IP, and a run only from the page's own origin.
+- The list is every saved game (`/api/insights`). A run of games against one opponent on a day is a match, with its score and the levels' expected one. Each game is drawn as its lead: your VP minus theirs after every turn.
+- The search takes an opponent or a card. For a card it says how you score with it and without it, over all the saved games of the period.
+- A game's review shows the lead with each turn's $ and gains, the went-well and went-badly points ([match review](match-review.md)), you against them and your usual, the kingdom with your record for every card, and the final decks. It comes from `GET /api/report?ids=`, which builds the report from the saved games and never opens dominion.games.
+- **Load missed games** calls `POST /api/report/load`, which runs `scry games` in a process of its own, one run at a time, and `GET /api/report/load` follows it. It takes the dominion.games tab over until it's done. With the extension on, only games played elsewhere need it. The server lists rated games only: unrated ones, League matches among them, load by number, from numbers or DomBot's `!match` reply pasted there.
+- The API answers only requests addressed to localhost, an IP or the `-host` name, and a run only from the page's own address.
+- On the live site the page lists the 25 latest published games (`site-data/recent.json`): results, levels and a few tempo numbers beside the published profile's usual. Decks, turns and reviews stay in the local app.
 
 ## Not in this change
 
@@ -104,7 +107,7 @@ Limits, said in the report itself: it counts treasure only, so a deck that pays 
 
 ## Build order
 
-Done: the report with Markdown and JSON output, `scry games` with `--ids` and `--last`, draw luck, and the Last games page. Left:
+Done: the report with Markdown and JSON output, `scry games` with `--ids` and `--last`, draw luck, and the Games page. Left:
 
 1. `scry match OPPONENT` through DomBot.
 2. `-scout N`.

@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,9 +30,13 @@ import (
 //go:embed web
 var webFiles embed.FS
 
+// allowedHost is a name besides localhost the app answers to (scry web -host),
+// for a private proxy such as Tailscale Serve.
+var allowedHost string
+
 func serve(addr string, timeout time.Duration) error {
 	fmt.Printf("Scrying Pool web UI: http://%s\n", addr)
-	go loadCorpus() // read the saved games now, so the Profiles page doesn't wait for them
+	go loadCorpus() // read the saved games now, so the pages don't wait for them
 	return http.ListenAndServe(addr, newHandler(timeout))
 }
 
@@ -176,6 +181,7 @@ func newHandler(timeout time.Duration) http.Handler {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
+		go loadCorpus() // so the review of this game is ready when the page asks
 		writeJSON(w, 200, map[string]any{"id": g.ID, "problems": res.Problems})
 	})
 	// The Recent games page passes on what your profile lists about games that
@@ -222,7 +228,7 @@ func newHandler(timeout time.Duration) http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"href": bookmarklet(bookmarkSource(name, "http://"+r.Host))})
 	})
-	// The Last games page: a report from the saved games, and a run of `scry games`
+	// The Games page: a report from the saved games, and a run of `scry games`
 	// that loads the missing ones in the dominion.games tab.
 	mux.HandleFunc("GET /api/report", localOnly(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -241,20 +247,30 @@ func newHandler(timeout time.Duration) http.Handler {
 			writeJSON(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
-		ask := gamesAsk{Me: q.Get("me"), Opponent: strings.TrimSpace(q.Get("opponent")), Last: reportLast(q.Get("last")), IDs: reNumber.FindAllString(q.Get("ids"), -1)}
+		me := q.Get("me")
+		if me == "" {
+			me = c.account
+		}
+		ids, opponent, bot := pastedGames(q.Get("ids"), me)
+		if opponent == "" {
+			opponent = strings.TrimSpace(q.Get("opponent"))
+		}
+		ask := gamesAsk{Me: q.Get("me"), Opponent: opponent, Last: reportLast(q.Get("last")), IDs: ids}
 		rep, err := buildGames(client, dir, c.account, c.profiles, c.features, ask)
 		if err != nil {
 			writeJSON(w, 422, map[string]string{"error": err.Error()})
 			return
 		}
+		rep.DomBot = bot
 		writeJSON(w, 200, rep)
 	}))
 	mux.HandleFunc("GET /api/report/load", localOnly(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, loadStatus())
 	}))
 	mux.HandleFunc("POST /api/report/load", localOnly(func(w http.ResponseWriter, r *http.Request) {
-		// Only our own page may start a run: it drives the dominion.games tab.
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+		// Only our own page may start a run: it drives the dominion.games tab. The
+		// -host proxy serves it over https.
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host && (allowedHost == "" || o != "https://"+r.Host) {
 			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
 			return
 		}
@@ -267,7 +283,7 @@ func newHandler(timeout time.Duration) http.Handler {
 			Opponent string `json:"opponent"`
 			IDs      string `json:"ids"`
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
 			writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
 			return
 		}
@@ -280,11 +296,70 @@ func newHandler(timeout time.Duration) http.Handler {
 			writeJSON(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
-		if err := startLoad(dir, reportLast(req.Last), req.Opponent, reNumber.FindAllString(req.IDs, -1)); err != nil {
+		ids, _, _ := pastedGames(req.IDs, "")
+		if err := startLoad(dir, reportLast(req.Last), req.Opponent, ids); err != nil {
 			writeJSON(w, 409, map[string]string{"error": err.Error()})
 			return
 		}
 		writeJSON(w, 202, loadStatus())
+	}))
+	// The Scout page: the players scouted before and the latest run, a player's
+	// report from the saved games, and a run of `scry scout` that loads their
+	// games in the dominion.games tab.
+	mux.HandleFunc("GET /api/scouts", localOnly(func(w http.ResponseWriter, r *http.Request) {
+		dir, err := gamesDir("")
+		if err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"players": scouted(dir), "run": scoutStatus()})
+	}))
+	mux.HandleFunc("GET /api/scout", localOnly(func(w http.ResponseWriter, r *http.Request) {
+		dir, err := gamesDir("")
+		if err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		player := r.URL.Query().Get("player")
+		md, err := scout(player, "", dir, scoutGames(r.URL.Query().Get("n")), false)
+		if err != nil {
+			writeJSON(w, 422, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"player": player, "markdown": md})
+	}))
+	mux.HandleFunc("POST /api/scout", localOnly(func(w http.ResponseWriter, r *http.Request) {
+		// Only our own page may start a run: it drives the dominion.games tab.
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
+			return
+		}
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			writeJSON(w, 415, map[string]string{"error": "expected JSON"})
+			return
+		}
+		var req struct {
+			Player string `json:"player"`
+			N      string `json:"n"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+			writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
+			return
+		}
+		if req.Player = strings.TrimSpace(req.Player); req.Player == "" || len(req.Player) > 64 {
+			writeJSON(w, 400, map[string]string{"error": "type the player's name as dominion.games shows it"})
+			return
+		}
+		dir, err := gamesDir("")
+		if err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := startScout(req.Player, dir, scoutGames(req.N)); err != nil {
+			writeJSON(w, 409, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 202, scoutStatus())
 	}))
 	mux.HandleFunc("POST /api/format", func(w http.ResponseWriter, r *http.Request) {
 		// Only our own page may trigger this: it can send a DM from the user's account.
@@ -325,7 +400,7 @@ func localOnly(h http.HandlerFunc) http.HandlerFunc {
 		if err != nil {
 			host = r.Host
 		}
-		if host != "localhost" && net.ParseIP(strings.Trim(host, "[]")) == nil {
+		if host != "localhost" && (allowedHost == "" || host != allowedHost) && net.ParseIP(strings.Trim(host, "[]")) == nil {
 			writeJSON(w, 403, map[string]string{"error": "open the app at localhost or 127.0.0.1"})
 			return
 		}
@@ -333,9 +408,42 @@ func localOnly(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-var reNumber = regexp.MustCompile(`\d+`)
+var reNumber = regexp.MustCompile(`\d{8,10}`)
 
-// reportLast reads how many latest games the Last games page asks for: 10 unless
+var (
+	reBotGame   = regexp.MustCompile(`(?m)^\s*(\d{8,10}) \(`)
+	reBotPlayer = regexp.MustCompile(`(?m)^(.+)\nTime: (.+)\nDecisions: (\d+) \(([\d.]+) s/dec\)`)
+)
+
+// pastedGames reads the ids box: game numbers, or DomBot's "!match" reply, whose
+// game lines start with the id. From a reply it also takes the opponent (the name
+// in the "A v. B" line that isn't me) and each player's time and decisions.
+func pastedGames(text, me string) (ids []string, opponent string, bot []botPlayer) {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	for _, m := range reBotGame.FindAllStringSubmatch(text, -1) {
+		ids = append(ids, m[1])
+	}
+	if len(ids) == 0 {
+		return reNumber.FindAllString(text, -1), "", nil
+	}
+	for _, l := range strings.Split(text, "\n") {
+		if a, b, ok := strings.Cut(strings.TrimSpace(l), " v. "); ok {
+			switch {
+			case strings.EqualFold(a, me):
+				opponent = b
+			case strings.EqualFold(b, me):
+				opponent = a
+			}
+			break
+		}
+	}
+	for _, m := range reBotPlayer.FindAllStringSubmatch(text, -1) {
+		bot = append(bot, botPlayer{Name: strings.TrimSpace(m[1]), Time: m[2], Decisions: m[3], SecPerDecision: m[4]})
+	}
+	return ids, opponent, bot
+}
+
+// reportLast reads how many latest games the Games page asks for: 10 unless
 // it says, and no more than the server lists.
 func reportLast(s string) int {
 	n, err := strconv.Atoi(s)
@@ -345,7 +453,7 @@ func reportLast(s string) int {
 	return min(n, 100)
 }
 
-// loadRun is the Last games page's run of `scry games`. There's one at a time, as
+// loadRun is the Games page's run of `scry games`. There's one at a time, as
 // it drives the one dominion.games tab.
 type loadRun struct {
 	Started string   `json:"started,omitempty"`
@@ -362,6 +470,11 @@ var (
 // startLoad runs `scry games` in a process of its own and keeps its output. The
 // page reads the report from the saved games afterwards, so the report goes nowhere.
 func startLoad(dir string, last int, opponent string, ids []string) error {
+	startMu.Lock()
+	defer startMu.Unlock()
+	if s := scoutStatus(); s.Running {
+		return fmt.Errorf("the Scout page is scouting %s", s.Player)
+	}
 	loadMu.Lock()
 	defer loadMu.Unlock()
 	if loadNow.Running {
@@ -422,12 +535,23 @@ func loadStatus() loadRun {
 	return s
 }
 
-// allowGamePost lets our own pages and the dominion.games tab post games.
+// scoutGames reads how many of a player's games the Scout page asks for: 25
+// unless it says, and no more than the server lists.
+func scoutGames(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 {
+		return 25
+	}
+	return min(n, scoutList)
+}
+
+// allowGamePost lets our own pages, the dominion.games tab and the browser
+// extension post games.
 func allowGamePost(w http.ResponseWriter, r *http.Request) bool {
-	switch o := r.Header.Get("Origin"); o {
-	case "", "http://" + r.Host:
+	switch o := r.Header.Get("Origin"); {
+	case o == "", o == "http://"+r.Host, strings.HasPrefix(o, "chrome-extension://"):
 		return true
-	case "https://dominion.games":
+	case o == "https://dominion.games":
 		w.Header().Set("Access-Control-Allow-Origin", o)
 		w.Header().Set("Vary", "Origin")
 		return true
@@ -500,6 +624,7 @@ func loadCorpus() (*corpus, error) {
 		return nil, err
 	}
 	corpusCache = &corpus{stamp: newest, account: account, profiles: profiles, features: features, insights: map[string]*advisor.Insights{}}
+	debug.FreeOSMemory() // the parsed logs take hundreds of MB, the features little
 	return corpusCache, nil
 }
 

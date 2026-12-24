@@ -28,7 +28,7 @@ const usageText = `usage:
   scry bookmarklet [-client]                       print the "Copy log" (or "Copy client tables") bookmark
   scry client save [FILE]                          store client tables copied by the bookmark (stdin if no FILE)
   scry import [-dir DIR] [-min-turns 3] [FILE]     save games exported by the capture script and check each one
-  scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave (macOS), or just these
+  scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave or $SCRY_BROWSER (macOS), or just these
   scry collect -other N [GAME ...]                 load saved games from the second seat too, so they name both players' cards
   scry scout [-n 25] [-offline] [-json] PLAYER     load a player's latest games and compare their play with yours
   scry games [PLAYER] [--last 10 | --ids ID ...]   report on your latest games or the games you name (-offline, -json)
@@ -36,7 +36,7 @@ const usageText = `usage:
   scry review [-names "Bot=Player"] [-json] LOG    turn table and final decks for a copied game log
   scry features [-me NAME] [-profiles] [-dir DIR]  one CSV row per saved game (or what each card does per play)
   scry db [-o FILE] [-dir DIR]                     build an SQLite database of the saved games
-  scry site [-o DIR] [-players "a,b"] [-data DIR]  the My games page as a static site, one profile per player
+  scry site [-o DIR] [-players "a,b"] [-data DIR]  the Games and Stats pages as a static site, one profile per player
   scry sim play [-a bm] [-b bm+Smithy] [-n 100]    bots play each other on the rules engine (-check, -log FILE)
   scry sim fuzz [-n 1000] [-seed 1] [-check]       random players on random kingdoms, checking invariants
   scry sim probe -player NAME [-games 20] [-o FILE]  BM+card against BM in your latest kingdoms (the Engine page)
@@ -58,6 +58,7 @@ func main() {
 	switch cmd {
 	case "web":
 		addr := fs.String("addr", "127.0.0.1:8765", "listen address (keep it on localhost)")
+		fs.StringVar(&allowedHost, "host", "", "another host name the app answers to, for a private proxy such as Tailscale Serve")
 		fs.Parse(args)
 		err = serve(*addr, *timeout)
 	case "format":

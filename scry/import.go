@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -43,6 +44,10 @@ type gameProfile struct {
 	Players []string           `json:"players"`
 	Levels  map[string]float64 `json:"levels"` // each player's rating level
 	Scores  map[string]int     `json:"scores"`
+	// who won (both players after a tie) and who resigned; a profile saved before
+	// 2026-12-16 has neither
+	Winners  []string `json:"winners"`
+	Resigned []string `json:"resigned"`
 }
 
 // importGames saves exported games and checks each one against its score screen.
@@ -125,9 +130,14 @@ func addKingdom(dir, id string, groups map[string][]string) error {
 }
 
 // addProfile writes what a profile said about a saved game (when it was played,
-// whether it was rated, both levels) into its score file, replacing old lines.
+// whether it was rated, both levels, who won and who resigned) into its score file,
+// replacing old lines. A profile without the result leaves a saved one alone.
 func addProfile(dir, id string, p *gameProfile) error {
-	return replaceHeaders(dir, id, []string{"played", "rated", "levels"}, profileLines(p))
+	keys := []string{"played", "rated", "levels"}
+	if len(p.Winners) > 0 {
+		keys = append(keys, "winner", "resigned")
+	}
+	return replaceHeaders(dir, id, keys, profileLines(p))
 }
 
 // replaceHeaders drops a saved game's "# key: ..." lines for keys and adds lines
@@ -180,11 +190,13 @@ func addOther(client *cartographer.Client, dir, id, other string) (int, error) {
 	}
 	bot, _ := os.ReadFile(base + ".bot.log")
 	merged, named, err := mergeSeats(string(log), other)
-	if err != nil {
-		return 0, err
+	if err == nil {
+		if m := client.Check(merged+string(bot), string(score)); !m.OK() && client.Check(string(log)+string(bot), string(score)).OK() {
+			err = fmt.Errorf("the merged log fails the check: %s", strings.Join(m.Problems, "; "))
+		}
 	}
-	if m := client.Check(merged+string(bot), string(score)); !m.OK() && client.Check(string(log)+string(bot), string(score)).OK() {
-		return 0, fmt.Errorf("the merged log fails the check: %s", strings.Join(m.Problems, "; "))
+	if err != nil { // marked, so the nightly run doesn't load it again; collect GAME still does
+		return 0, cmp.Or(replaceHeaders(dir, id, []string{"both seats"}, "# both seats: not merged: "+strings.ReplaceAll(err.Error(), "\n", " ")+"\n"), err)
 	}
 	if err := os.WriteFile(base+".log", []byte(merged), 0o644); err != nil {
 		return 0, err
@@ -197,11 +209,21 @@ func profileLines(p *gameProfile) string {
 	if p == nil || p.Time == "" {
 		return ""
 	}
-	var levels []string
-	for _, name := range p.Players {
-		levels = append(levels, fmt.Sprintf("%s %.2f", name, p.Levels[name]))
+	out := fmt.Sprintf("# played: %s\n# rated: %v\n", p.Time, p.Rated)
+	if len(p.Levels) > 0 { // unknown in a browser extension save whose log header lacks them
+		var levels []string
+		for _, name := range p.Players {
+			levels = append(levels, fmt.Sprintf("%s %.2f", name, p.Levels[name]))
+		}
+		out += fmt.Sprintf("# levels: %s\n", strings.Join(levels, " / "))
 	}
-	return fmt.Sprintf("# played: %s\n# rated: %v\n# levels: %s\n", p.Time, p.Rated, strings.Join(levels, " / "))
+	if len(p.Winners) > 0 {
+		out += fmt.Sprintf("# winner: %s\n", strings.Join(p.Winners, " / "))
+	}
+	if len(p.Resigned) > 0 {
+		out += fmt.Sprintf("# resigned: %s\n", strings.Join(p.Resigned, " / "))
+	}
+	return out
 }
 
 var reGameID = regexp.MustCompile(`^\d{1,12}$`)

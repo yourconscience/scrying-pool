@@ -104,7 +104,7 @@ type Rating struct {
 	Cost   string  `json:"cost"`
 }
 
-// Insights is everything the "My games" page shows.
+// Insights is everything the Stats page shows.
 type Insights struct {
 	Me       string          `json:"me"`
 	Overall  Rate            `json:"overall"`
