@@ -33,7 +33,7 @@ scry league -load FILE     # first save the games not saved yet
 scry league -json FILE     # the same as JSON
 ```
 
-League games are unrated, so no list the server gives names them; `-load` saves them by number. It copies the games already in your games folder, prints the numbers of the rest, then loads those through the dominion.games tab in Brave, as `scry collect ID ...` does ([Loading games](capture.md)). A game that won't load is listed and the report still runs.
+League games are unrated, so no list the server gives names them; `-load` saves them by number. It copies the games already in your games folder, prints the numbers of the rest, then loads those through the dominion.games tab in Brave or `$SCRY_BROWSER`, as `scry collect ID ...` does ([Loading games](capture.md)). A game that won't load is listed and the report still runs.
 
 The games go to a league folder apart from your own games: `<user config>/scrying-pool/league-NAME`, NAME being FILE's name without its extension (`s79-e.txt` gives `league-s79-e`). `-dir` picks another folder.
 

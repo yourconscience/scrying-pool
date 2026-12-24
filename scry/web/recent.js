@@ -16,10 +16,8 @@
 const $ = (id) => document.getElementById(id);
 const STATIC = document.querySelector('meta[name="scry-data"]').content === "static";
 if (STATIC) {
-  // the hosted site has Profiles as its index; the app's other pages aren't there
+  // the hosted site lacks the app's other pages: hide their links
   document.body.classList.add("static");
-  document.querySelector(".top .brand").href = "./";
-  document.querySelector('.top a[href="insights.html"]').href = "./";
 }
 const DG = "https://dominion.games";
 const LATEST = 25; // a dominion.games profile lists 25 games
@@ -82,6 +80,8 @@ function profileRow(id, p, me) {
   const a = scores[mine], b = scores[opp];
   const row = { id, date: String(p.row || "").split(" | ")[0], played: p.time, me: mine, opponent: opp, my_level: levels[mine], opp_level: levels[opp], profile_only: true };
   if (typeof a === "number" && typeof b === "number") Object.assign(row, { result: a > b ? 1 : a === b ? 0.5 : 0, final: [a, b] });
+  const won = p.winners || []; // the one who resigned may have more points
+  if (won.length) row.result = won.length > 1 ? 0.5 : won[0] === mine ? 1 : 0;
   if (row.my_level && row.opp_level) row.chance = winChance(row.my_level, row.opp_level);
   return row;
 }

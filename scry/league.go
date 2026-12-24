@@ -328,7 +328,7 @@ func leagueDir(dir, file string) (string, error) {
 }
 
 // loadLeague saves the games dir lacks: copied from your games folder when they
-// are there, else loaded through the dominion.games tab in Brave by collect.
+// are there, else loaded through the dominion.games tab by collect.
 func loadLeague(dir string, games []leagueGame, minTurns int, budget time.Duration) error {
 	base, err := os.UserConfigDir()
 	if err != nil {
@@ -355,7 +355,7 @@ func loadLeague(dir string, games []leagueGame, minTurns int, budget time.Durati
 		fmt.Fprintln(os.Stderr, "all games are saved")
 		return nil
 	}
-	fmt.Fprintf(os.Stderr, "loading %d games through the dominion.games tab in Brave: %s\n", len(todo), strings.Join(todo, " "))
+	fmt.Fprintf(os.Stderr, "loading %d games through the dominion.games tab in %s: %s\n", len(todo), browserName(), strings.Join(todo, " "))
 	return collect(dir, minTurns, budget, 0, todo, lastGames{})
 }
 

@@ -1,4 +1,4 @@
-// Profiles page: one player's saved games. Every number on it is counted here
+// Stats page: one player's saved games. Every number on it is counted here
 // from the games the filters keep, the way advisor.Summarize counts them
 // (scry/internal/advisor/insights.go). The local app serves the data from /api;
 // `scry site` writes the same data as static JSON files next to the page, each
@@ -9,10 +9,8 @@
 const $ = (id) => document.getElementById(id);
 const STATIC = document.querySelector('meta[name="scry-data"]').content === "static";
 if (STATIC) {
-  // the hosted site has this page as its index and the Match notes page; the app's other pages aren't there
+  // the hosted site lacks the app's other pages: hide their links
   document.body.classList.add("static");
-  document.querySelector(".top .brand").href = "./";
-  document.querySelector('.top a[aria-current="page"]').href = "./";
 }
 
 function el(tag, cls, text) {

@@ -69,11 +69,14 @@ type swingView struct {
 	Text      string `json:"text"`
 }
 
-// gapPoint is the VP gap (yours minus theirs) after one player's turn.
+// gapPoint is the VP gap (yours minus theirs) after one player's turn, with
+// that turn's $ and what the player bought and gained.
 type gapPoint struct {
-	Turn int  `json:"turn"`
-	Mine bool `json:"mine"`
-	Gap  int  `json:"gap"`
+	Turn   int    `json:"turn"`
+	Mine   bool   `json:"mine"`
+	Gap    int    `json:"gap"`
+	Coins  int    `json:"coins"`
+	Gained string `json:"gained,omitempty"`
 }
 
 type point struct {
@@ -263,7 +266,7 @@ func matchViewOf(client *cartographer.Client, s *advisor.Saved, turns []cartogra
 	}
 	best, move := -1, 0
 	for i, t := range turns {
-		v.Gap = append(v.Gap, gapPoint{Turn: t.Number, Mine: t.Player == me, Gap: gap(i)})
+		v.Gap = append(v.Gap, gapPoint{Turn: t.Number, Mine: t.Player == me, Gap: gap(i), Coins: t.Coins, Gained: cardList(append(slices.Clone(t.Bought), t.Gained...))})
 		if d := gap(i) - gap(i-1); abs(d) > abs(move) {
 			best, move = i, d
 		}
@@ -294,9 +297,9 @@ func abs(n int) int {
 	return n
 }
 
-// endOf says how the game ended and who took its last turn. A resignation leaves
-// no trace of who resigned, and a log that stops before the last decision looks
-// like one, so the text says only what the log shows.
+// endOf says how the game ended and who took its last turn. The log has no trace of
+// who resigned, and one that stops before the last decision looks like a resignation,
+// so without the server's result the text says only what the log shows.
 func endOf(client *cartographer.Client, s *advisor.Saved, turns []cartographer.Turn, me, opp string, f *advisor.Features, gap func(int) int) endView {
 	last := len(turns) - 1
 	e := endView{How: f.Ending, Turn: turns[last].Number, GapBefore: gap(last - 1), GapAfter: gap(last)}
@@ -321,7 +324,7 @@ func endOf(client *cartographer.Client, s *advisor.Saved, turns []cartographer.T
 			pile, n = "Colony", left("Colony")
 		}
 		e.Text = fmt.Sprintf("Ended on the %s pile (%d left), %s took the last turn (turn %d).", pile, n, name, e.Turn)
-		if n > 0 {
+		if n > 0 && len(s.Winners) == 0 {
 			e.Doubtful = true
 			e.Text = fmt.Sprintf("Supply shows %d in the %s pile, %s took the last turn (turn %d). The game may have been resigned.", n, pile, name, e.Turn)
 		}
@@ -329,15 +332,23 @@ func endOf(client *cartographer.Client, s *advisor.Saved, turns []cartographer.T
 		piles := supply.EmptyPiles()
 		sort.Strings(piles)
 		e.Text = fmt.Sprintf("Ended on piles (%s empty), last turn: %s (turn %d).", strings.Join(piles, ", "), name, e.Turn)
-		if len(piles) < 3 {
+		if len(piles) < 3 && len(s.Winners) == 0 {
 			e.Doubtful = true
 			e.Text = fmt.Sprintf("Supply shows empty piles: %s. Last turn: %s (turn %d). The game may have been resigned.", strings.Join(piles, ", "), name, e.Turn)
 		}
 	default:
 		e.By = ""
-		e.Text = fmt.Sprintf("No Province or pile ending in the log: a resignation, or the log stops early. It doesn't say who resigned. The last turn was turn %d, the score then %d to %d.", e.Turn, f.MyVP, f.OppVP)
+		what := "No Province or pile ending in the log: a resignation, or the log stops early. It doesn't say who resigned."
+		switch f.Resigned {
+		case "":
+		case me:
+			what = "You resigned."
+		default:
+			what = f.Resigned + " resigned."
+		}
+		e.Text = fmt.Sprintf("%s The last turn was turn %d, the score then %d to %d.", what, e.Turn, f.MyVP, f.OppVP)
 		if len(f.Final) == 2 {
-			e.Text = fmt.Sprintf("No Province or pile ending in the log: a resignation, or the log stops early. It doesn't say who resigned. The last turn was turn %d, the score %d to %d.", e.Turn, f.Final[0], f.Final[1])
+			e.Text = fmt.Sprintf("%s The last turn was turn %d, the score %d to %d.", what, e.Turn, f.Final[0], f.Final[1])
 		}
 	}
 	return e
