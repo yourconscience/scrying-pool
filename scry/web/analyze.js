@@ -1,7 +1,6 @@
-// Analysis page: one saved game, turn by turn, from scry web's /api/games. A game
-// that isn't saved yet comes from the "Scry game" bookmark, which loads it in the
-// logged-in dominion.games tab and posts it to /api/games (or to this page, when
-// this page opened that tab).
+// Analysis page: one saved game, turn by turn, from scry web's /api/games. On
+// a Mac, a game that isn't saved yet can be loaded in the dominion.games tab
+// (/api/report/load, as the Games page does).
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -181,23 +180,41 @@ async function show(id, turn) {
 
 // ---- getting a game that isn't saved
 
-function askForGame(id) {
+async function askForGame(id) {
   $("game").hidden = true;
   for (const s of document.querySelectorAll(".gid")) s.textContent = id;
   $("fetch").hidden = false;
+  $("load-note").textContent = "";
+  const run = await api("/api/report/load");
+  $("can-load").hidden = !run.can;
+  if (run.running) return followLoad(id); // started before this page was opened
+  if (run.can) $("load-note").textContent = "It takes over the dominion.games tab for about 20 seconds, so not during a match.";
+}
+
+$("load").addEventListener("click", async () => {
+  const id = $("gid").value;
+  try {
+    await api("/api/report/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: id }) });
+  } catch (e) {
+    $("load-note").textContent = e.message;
+    return;
+  }
+  followLoad(id);
+});
+
+// Waits for the run that loads games, then looks for the game again.
+function followLoad(id) {
+  $("load").disabled = true;
   $("waiting").hidden = false;
-  const started = Date.now();
   waiting = setInterval(async () => {
-    if (Date.now() - started > 15 * 60 * 1000) {
-      stopWaiting();
-      return;
-    }
-    try {
-      await api("/api/games/" + id);
-      show(id, null);
+    const run = await api("/api/report/load").catch(() => null);
+    if (!run) return;
+    $("load-note").textContent = run.error || run.log[run.log.length - 1] || "";
+    if (run.running) return;
+    stopWaiting();
+    if (!run.error) {
+      await show(id, null);
       loadSaved();
-    } catch (e) {
-      // not there yet
     }
   }, 3000);
 }
@@ -205,39 +222,9 @@ function askForGame(id) {
 function stopWaiting() {
   clearInterval(waiting);
   waiting = null;
+  $("load").disabled = false;
   $("waiting").hidden = true;
 }
-
-async function addGame(rec) {
-  const r = await api("/api/games", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
-  loadSaved();
-  if (location.hash === "#" + r.id) show(r.id, null);
-  else location.hash = r.id;
-}
-
-api("/api/bookmarklet").then((b) => ($("bookmark").href = b.href), () => {});
-$("bookmark").addEventListener("click", (e) => {
-  e.preventDefault();
-  showError("Drag Scry game to your bookmarks bar, then click it in your dominion.games tab.");
-});
-$("copy-id").addEventListener("click", () => navigator.clipboard.writeText($("gid").value.replace(/\D/g, "")));
-$("open-dg").addEventListener("click", () => {
-  window.open("https://dominion.games/#scry=" + $("gid").value.replace(/\D/g, ""), "_blank");
-});
-window.addEventListener("message", (e) => {
-  if (e.origin !== "https://dominion.games" || !e.data || !e.data.scryGame) return;
-  addGame(e.data.scryGame).catch((err) => showError(err.message));
-});
-$("paste-go").addEventListener("click", () => {
-  const line = $("paste").value.split("\n").find((l) => l.trim());
-  let rec;
-  try {
-    rec = JSON.parse(line);
-  } catch (e) {
-    return showError("That isn't a copied game: paste exactly what the Scry game bookmark copied.");
-  }
-  addGame(rec).then(() => ($("paste").value = ""), (err) => showError(err.message));
-});
 
 // ---- the game
 

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strconv"
@@ -34,22 +36,18 @@ var webFiles embed.FS
 // for a private proxy such as Tailscale Serve.
 var allowedHost string
 
-func serve(addr string, timeout time.Duration) error {
+func serve(addr string) error {
 	fmt.Printf("Scrying Pool web UI: http://%s\n", addr)
 	go loadCorpus() // read the saved games now, so the pages don't wait for them
-	return http.ListenAndServe(addr, newHandler(timeout))
+	return http.ListenAndServe(addr, newHandler())
 }
 
-func newHandler(timeout time.Duration) http.Handler {
+func newHandler() http.Handler {
 	static, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("GET /api/sample", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"chat": sampleChat, "dombot": sampleDomBot})
-	})
-	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
-		_, err := token()
-		writeJSON(w, 200, map[string]bool{"discord": err == nil, "art": true})
 	})
 	mux.HandleFunc("GET /art/{file}", func(w http.ResponseWriter, r *http.Request) {
 		p, err := artPath(r.PathValue("file"))
@@ -142,8 +140,8 @@ func newHandler(timeout time.Duration) http.Handler {
 		}
 		writeJSON(w, 200, v)
 	})
-	// The "Scry game" bookmark posts the game it loaded from the dominion.games
-	// tab, as text/plain so the browser sends it without a preflight.
+	// The extension posts each finished game, and the capture script the games it
+	// loads, as text/plain so the browser sends them without a preflight.
 	mux.HandleFunc("OPTIONS /api/games", func(w http.ResponseWriter, r *http.Request) {
 		if allowGamePost(w, r) {
 			w.Header().Set("Access-Control-Allow-Methods", "POST")
@@ -184,50 +182,42 @@ func newHandler(timeout time.Duration) http.Handler {
 		go loadCorpus() // so the review of this game is ready when the page asks
 		writeJSON(w, 200, map[string]any{"id": g.ID, "problems": res.Problems})
 	})
-	// The Recent games page passes on what your profile lists about games that
-	// are saved already: when they were played and both levels.
-	mux.HandleFunc("POST /api/profiles", func(w http.ResponseWriter, r *http.Request) {
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
-			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
-			return
-		}
-		var in []struct {
-			ID      string       `json:"id"`
-			Profile *gameProfile `json:"profile"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
-			writeJSON(w, 400, map[string]string{"error": err.Error()})
-			return
-		}
-		dir, err := gamesDir("")
+	// The extension hands over the client's log templates and card tables, which the
+	// logs are read with, when the app has none from the client's version.
+	mux.HandleFunc("GET /api/client", localOnly(func(w http.ResponseWriter, r *http.Request) {
+		dir, err := cartographer.ClientDir()
 		if err != nil {
 			writeJSON(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
-		n := 0
-		for _, g := range in {
-			if g.Profile == nil {
-				continue
-			}
-			switch err := addProfile(dir, g.ID, g.Profile); {
-			case err == nil:
-				n++
-			case !errors.Is(err, fs.ErrNotExist): // a game that isn't saved yet is fine
-				writeJSON(w, 500, map[string]string{"error": fmt.Sprintf("game %s: %v", g.ID, err)})
-				return
-			}
+		files, _ := filepath.Glob(filepath.Join(dir, "webclient-*.json"))
+		versions := []string{}
+		for _, f := range files {
+			versions = append(versions, strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "webclient-"), ".json"))
 		}
-		writeJSON(w, 200, map[string]int{"updated": n})
-	})
-	// The Scry game bookmark, or with ?for=recent the Recent games one: capture.js
-	// (unless the tab has this version of it already) and the bookmark's own script.
-	mux.HandleFunc("GET /api/bookmarklet", func(w http.ResponseWriter, r *http.Request) {
-		name := "web/scry-game.js"
-		if r.URL.Query().Get("for") == "recent" {
-			name = "web/scry-recent.js"
+		writeJSON(w, 200, map[string]any{"versions": versions})
+	}))
+	mux.HandleFunc("POST /api/client", localOnly(func(w http.ResponseWriter, r *http.Request) {
+		if !allowGamePost(w, r) {
+			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
+			return
 		}
-		writeJSON(w, 200, map[string]string{"href": bookmarklet(bookmarkSource(name, "http://"+r.Host))})
-	})
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		client, _, err := saveClient(b)
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		clientMu.Lock()
+		cachedClient = nil // read again, with the newest tables
+		clientMu.Unlock()
+		go loadCorpus()
+		writeJSON(w, 200, map[string]string{"version": client.Version})
+	}))
 	// The Games page: a report from the saved games, and a run of `scry games`
 	// that loads the missing ones in the dominion.games tab.
 	mux.HandleFunc("GET /api/report", localOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -362,7 +352,6 @@ func newHandler(timeout time.Duration) http.Handler {
 		writeJSON(w, 202, scoutStatus())
 	}))
 	mux.HandleFunc("POST /api/format", func(w http.ResponseWriter, r *http.Request) {
-		// Only our own page may trigger this: it can send a DM from the user's account.
 		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
 			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
 			return
@@ -374,13 +363,12 @@ func newHandler(timeout time.Duration) http.Handler {
 		var req struct {
 			Chat   string `json:"chat"`
 			DomBot string `json:"dombot"`
-			Ask    bool   `json:"ask"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&req); err != nil {
 			writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
 			return
 		}
-		res, err := process(req.Chat, req.DomBot, req.Ask, timeout)
+		res, err := process(req.Chat, req.DomBot)
 		if err != nil {
 			writeJSON(w, 422, map[string]string{"error": err.Error()})
 			return
@@ -460,6 +448,7 @@ type loadRun struct {
 	Running bool     `json:"running"`
 	Log     []string `json:"log"`
 	Error   string   `json:"error,omitempty"`
+	Can     bool     `json:"can"` // whether this computer can drive the tab: it takes AppleScript
 }
 
 var (
@@ -532,6 +521,7 @@ func loadStatus() loadRun {
 	defer loadMu.Unlock()
 	s := loadNow
 	s.Log = slices.Clone(s.Log)
+	s.Can = runtime.GOOS == "darwin"
 	return s
 }
 
@@ -570,6 +560,7 @@ var (
 // corpus is every saved game's features, kept until a game is added.
 type corpus struct {
 	stamp    time.Time // the newest score file when it was read
+	client   *cartographer.Client
 	account  string
 	profiles map[string]*advisor.Profile
 	features []*advisor.Features
@@ -579,21 +570,8 @@ type corpus struct {
 // minProfileGames is how many saved games a player needs for a profile.
 const minProfileGames = 20
 
-var reCaptureVersion = regexp.MustCompile(`version: (\d+),`)
-
-// bookmarkSource is a bookmark's script: capture.js (unless the tab has this
-// version of it already) and the bookmark's own file, with SCRY_ORIGIN set to
-// the address of the page it reports to.
-func bookmarkSource(name, origin string) string {
-	capture, _ := webFiles.ReadFile("web/capture.js")
-	one, _ := webFiles.ReadFile(name)
-	version := reCaptureVersion.FindStringSubmatch(string(capture))[1]
-	return "if ((window.scryCapture && window.scryCapture.version) !== " + version + ") " + stripComments(string(capture)) + "\n" +
-		strings.ReplaceAll(string(one), "SCRY_ORIGIN", origin)
-}
-
-// recentGames is how many latest games the Recent games page shows: as many as
-// a dominion.games profile lists.
+// recentGames is how many latest games the published site and the extension's
+// button get: as many as a dominion.games profile lists.
 const recentGames = 25
 
 // loadCorpus reads the saved games, or returns the copy from the last read when
@@ -616,14 +594,14 @@ func loadCorpus() (*corpus, error) {
 	}
 	corpusMu.Lock()
 	defer corpusMu.Unlock()
-	if c := corpusCache; c != nil && c.stamp.Equal(newest) {
+	if c := corpusCache; c != nil && c.stamp.Equal(newest) && c.client == client {
 		return c, nil
 	}
 	account, profiles, features, err := advisor.Corpus(client, dir)
 	if err != nil {
 		return nil, err
 	}
-	corpusCache = &corpus{stamp: newest, account: account, profiles: profiles, features: features, insights: map[string]*advisor.Insights{}}
+	corpusCache = &corpus{stamp: newest, client: client, account: account, profiles: profiles, features: features, insights: map[string]*advisor.Insights{}}
 	debug.FreeOSMemory() // the parsed logs take hundreds of MB, the features little
 	return corpusCache, nil
 }

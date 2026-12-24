@@ -73,7 +73,6 @@ Game ids: `--ids` on the command line, the game numbers box on the page. The box
 ## Not in this change
 
 - Advice on what to buy. The points say what happened.
-- `scry match OPPONENT`, still in the [match report](match-report.md) build order.
 - VP per turn over the last turns, who controls the ending, a kingdom read and a win chance by turn.
 - Matches with more than two players.
 

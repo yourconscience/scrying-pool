@@ -100,7 +100,7 @@ func nonEmptyLines(text string) []string {
 	return out
 }
 
-// DomBot's "!match a, b" summary, as plain text (copied from Discord or rendered by renderMessages).
+// DomBot's "!match a, b" summary, as plain text (copied from Discord).
 
 type gameResult struct {
 	Points       map[string]int

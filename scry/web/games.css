@@ -5,6 +5,11 @@
    the review. */
 .g-main { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 20px 28px; align-items: start; padding-top: 12px; }
 .g-list { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; padding: 6px 4px 40px; }
+.g-start { margin: 0 auto; padding: 4px 16px 40px; }
+.g-start ol { padding-left: 1.4em; line-height: 1.6; }
+.g-start li { margin: 10px 0; }
+.g-start .done::after { content: " Done."; color: var(--up); font-weight: 600; }
+.g-start:not([hidden]) + .g-main { display: none; }
 .g-find { display: flex; gap: 8px; }
 .g-find input { flex: 1; min-width: 0; min-height: 44px; }
 .g-find select { min-height: 44px; }
@@ -30,8 +35,6 @@
 /* the published list has results without the turns, so no curves */
 .static .lead { display: none; }
 .ins .block .static-row { grid-template-columns: 26px minmax(0, 1fr); }
-.hosted-only { display: none; }
-.static .hosted-only { display: block; }
 
 /* one game */
 .ins .block .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 96px; gap: 10px; align-items: center; min-height: 56px; padding: 6px 12px; }

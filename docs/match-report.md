@@ -2,28 +2,23 @@
 
 Back to the [README](../README.md).
 
-Status: `scry games` and the Games page in `scry web` are built, and [match review](match-review.md) adds points by source, final decks, the ending, the swing and went-well / went-badly points to each game; `scry match OPPONENT` and `-scout N` are not. Feedback welcome on the commands, the template and the draw-luck rule.
+Status: `scry games` and the Games page in `scry web` are built, and [match review](match-review.md) adds points by source, final decks, the ending, the swing and went-well / went-badly points to each game; `-scout N` is not. Feedback welcome on the command, the template and the draw-luck rule.
 
-After a league match you want one command that loads the match's games and says, compactly: who was favoured, what each kingdom offered, what happened in each game, and whether a loss came from the draw or from the deck. Today that takes `scry match`, copying ids by hand, `scry collect ID...`, then `scry review` per game and reading three reports.
+After a league match you want one command that loads the match's games and says, compactly: who was favoured, what each kingdom offered, what happened in each game, and whether a loss came from the draw or from the deck. Without it that takes copying ids by hand, `scry collect ID...`, then `scry review` per game and reading three reports.
 
 ## Commands
 
 ```
-scry match OPPONENT                     # ask DomBot for the match, load its games, print the report
-scry games OPPONENT --ids ID[,ID...]    # the same report for games you name; no Discord
+scry games OPPONENT --ids ID[,ID...]    # the games you name, from DomBot's !match reply for a league match
 scry games --last N                     # your N latest games, whoever they were against (10 by default)
 scry games OPPONENT --last N            # your N latest games against this player
-scry match P1 P2                        # unchanged: prints DomBot's !match reply
 ```
 
 - **Me** is chosen as `scry scout` chooses it: `-me`, else the logged-in account, else the account that loaded most games.
-- `scry match OPPONENT` sends `!match ME, OPPONENT` (the existing `askDomBot`), parses the reply with `parseSummary`, and takes the game ids from its detail lines (`185400051 (12m) — Cards...`). DomBot covers only the last day or two; outside that, use `scry games`.
-- Both commands then run `collect ID...` (this branch) for the ids not saved yet, which needs the dominion.games tab, and build the report from the saved games. `-offline` skips loading and reports on what is saved.
+- It runs `collect ID...` for the ids not saved yet, which needs the dominion.games tab, and build the report from the saved games. `-offline` skips loading and reports on what is saved.
 - `--last N` asks the server for your latest games, loads the unsaved ones among the N newest (against OPPONENT, if named) and reports on your N latest saved games. The server's list holds rated games only, so an unrated league match needs `--ids`. A game that won't load is left out, and the next older saved game takes its place: the report says how new your newest saved game is.
 - Flags shared with `scout`: `-dir`, `-me`, `-json`, `-o FILE`, `-min-turns`, `-budget`. One new one: `-scout N` adds the opponent's N latest games (the `scout` fetch and its Side section), off by default.
 - Go's `flag` stops at the first positional argument, so `games` parses flags, takes OPPONENT, then parses the rest again. `--ids` takes a comma list; ids after it are added too, so `--ids 1 2 3` and `--ids 1,2,3` both work.
-
-Both commands are one function, `matchReport(opponent, me string, ids []string, opt)`; `match` only adds the DomBot lookup in front. No new package.
 
 ## Where the data comes from
 
@@ -109,5 +104,4 @@ The start page of `scry web` and of the live site: every saved game by day and m
 
 Done: the report with Markdown and JSON output, `scry games` with `--ids` and `--last`, draw luck, and the Games page. Left:
 
-1. `scry match OPPONENT` through DomBot.
-2. `-scout N`.
+- `-scout N`.

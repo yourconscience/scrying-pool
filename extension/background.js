@@ -12,8 +12,17 @@ const badge = (n) => {
 let last = Promise.resolve();
 const inTurn = (f) => (last = last.then(f, f));
 
+// Gives the app the client's log templates and card tables, unless it has this version's.
+async function sendClient() {
+  const { client } = await chrome.storage.local.get("client");
+  if (!client) return;
+  const { versions } = await (await fetch(APP + "/api/client")).json();
+  if (!versions.includes(client.version)) await fetch(APP + "/api/client", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(client) });
+}
+
 // Sends the waiting games. A game the app refuses stays, with the reason.
 async function flush() {
+  await sendClient().catch(() => {}); // first: the app reads the games with it
   const { queue = {}, unseen = 0 } = await chrome.storage.local.get(["queue", "unseen"]);
   let sent = 0;
   for (const id of Object.keys(queue)) {
@@ -44,6 +53,7 @@ async function keep(record) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return;
   if (msg.type === "live" && sender.tab) chrome.storage.session.set({ liveAt: msg.live ? Date.now() : 0 });
+  if (msg.type === "client" && sender.tab) inTurn(() => chrome.storage.local.set({ client: msg.client })).then(() => inTurn(flush));
   if (msg.type === "game" && sender.tab) inTurn(() => keep(msg.record)).then(() => inTurn(flush));
   if (msg.type === "flush" && !sender.tab) { // the popup is open: what was new is seen
     inTurn(flush).then(() => chrome.storage.local.set({ unseen: 0 })).then(() => badge(0)).finally(() => sendResponse({ done: true }));

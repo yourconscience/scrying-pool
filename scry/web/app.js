@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 // The hosted build sets SCRY_STATIC and runs the formatter as WebAssembly in the
-// browser; the local app (scry web) talks to its own server, which can also ask DomBot.
+// browser; the local app (scry web) talks to its own server.
 const STATIC = window.SCRY_STATIC === true;
 let markdown = "";
 let fileName = "match.md";
@@ -24,12 +24,10 @@ function fromWasm(json) {
 
 const backend = STATIC
   ? {
-      status: async () => ({ discord: false, art: false }),
       sample: async () => (await loadWasm(), fromWasm(scrySample())),
       format: async (req) => (await loadWasm(), fromWasm(scryFormat(req.chat, req.dombot))),
     }
   : {
-      status: () => api("/api/status"),
       sample: () => api("/api/sample"),
       format: (req) => api("/api/format", req),
     };
@@ -53,26 +51,13 @@ function showError(msg) {
 if (STATIC) {
   // the hosted site lacks the app's other pages: hide their links
   document.body.classList.add("static");
-  $("ask-row").hidden = true;
-  $("paste-box").open = true;
   $("static-note").hidden = false;
 }
-
-let showArt = false;
-backend.status().then((s) => {
-  showArt = s.art;
-  $("ask").disabled = !s.discord;
-  $("ask-hint").textContent = s.discord
-    ? "(DMs DomBot as you; against Discord's ToS for automation)"
-    : "(needs a Discord token on this machine, see docs/match-notes.md)";
-});
 
 async function loadDemo() {
   const s = await backend.sample();
   $("chat").value = s.chat;
   $("dombot").value = s.dombot;
-  $("paste-box").open = true;
-  $("ask").checked = false;
   $("form").requestSubmit();
 }
 $("demo").addEventListener("click", loadDemo);
@@ -80,11 +65,10 @@ $("demo").addEventListener("click", loadDemo);
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("");
-  const ask = $("ask").checked && !$("dombot").value.trim();
   $("go").disabled = true;
-  $("go").textContent = ask ? "Asking DomBot…" : "Formatting…";
+  $("go").textContent = "Formatting…";
   try {
-    const r = await backend.format({ chat: $("chat").value, dombot: $("dombot").value, ask });
+    const r = await backend.format({ chat: $("chat").value, dombot: $("dombot").value });
     markdown = r.markdown;
     const title = markdown.split("\n", 1)[0].replace(/^# /, "").replace(/\\/g, "");
     fileName = title.replace(/:.*/, "").replace(/[^\w.-]+/g, "_") + ".md";
@@ -93,13 +77,8 @@ $("form").addEventListener("submit", async (e) => {
     $("source-md").textContent = markdown;
     $("source").textContent = {
       pasted: "Game results: pasted DomBot reply",
-      discord: "Game results: fetched from DomBot",
       none: "Chat only (no DomBot results)",
     }[r.source];
-    if (r.source === "discord") {
-      $("dombot").value = r.dombot;
-      $("paste-box").open = true;
-    }
     $("warnings").innerHTML = "";
     for (const w of r.warnings || []) {
       const p = document.createElement("p");
@@ -166,7 +145,7 @@ function cardTile(card) {
   const typeLine = card.types.join(" – ");
   a.title = `${card.name} · ${typeLine}${card.cost || card.debt || card.potion ? " · " + costText(card) : ""} · ${card.set}`;
 
-  if (!showArt) {
+  if (STATIC) {
     // Compact chip: cost, then name over "types · set".
     a.classList.add("chip");
     const info = el("span", "info");

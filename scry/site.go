@@ -20,9 +20,7 @@ import (
 //
 //	out/index.html     the first player's latest games (Games)
 //	out/insights.html  the profiles (Stats)
-//	out/recent.html    updates the list of latest games from the dominion.games profile
 //	out/*.css, *.js    their assets
-//	out/bookmark.json  the Recent games bookmark's script, for the page to fill in its own address
 //	out/data/players.json, out/data/<player>.json, out/data/recent.json
 //
 // With data set, the profiles are copied from that folder (a players.json, the
@@ -42,7 +40,7 @@ func buildSite(out string, players []string, data string) error {
 	if err != nil {
 		return err
 	}
-	for _, f := range []string{"style.css", "games.css", "games.js", "insights.css", "insights.js", "recent.css", "recent.js", "favicon.svg"} {
+	for _, f := range []string{"style.css", "games.css", "games.js", "insights.css", "insights.js", "favicon.svg"} {
 		b, err := webFiles.ReadFile("web/" + f)
 		if err != nil {
 			return err
@@ -51,11 +49,7 @@ func buildSite(out string, players []string, data string) error {
 			return err
 		}
 	}
-	b, _ := json.Marshal(map[string]string{"code": stripComments(bookmarkSource("web/scry-recent.js", "SCRY_ORIGIN"))})
-	if err := os.WriteFile(filepath.Join(out, "bookmark.json"), b, 0o644); err != nil {
-		return err
-	}
-	for name, dst := range map[string]string{"index.html": filepath.Join(out, "index.html"), "insights.html": filepath.Join(out, "insights.html"), "recent.html": filepath.Join(out, "recent.html")} {
+	for name, dst := range map[string]string{"index.html": filepath.Join(out, "index.html"), "insights.html": filepath.Join(out, "insights.html")} {
 		page, err := webFiles.ReadFile("web/" + name)
 		if err != nil {
 			return err
@@ -175,7 +169,7 @@ func copyProfiles(src, dir string) (int, error) {
 	if err := json.Unmarshal(b, &list); err != nil {
 		return 0, fmt.Errorf("%s/players.json: %w", src, err)
 	}
-	files := []string{"players.json", "recent.json"} // the site always has the Recent games page
+	files := []string{"players.json", "recent.json"} // the Games page lists recent.json
 	for _, p := range list.Players {
 		files = append(files, filepath.Base(p.File))
 	}

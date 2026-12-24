@@ -18,19 +18,16 @@
 // Built to run unattended overnight: every result is kept in the page's IndexedDB, so a
 // reload loses nothing (inject the script again and call resume()); each game has a time
 // limit and is tried once more after an error; a logout or a lost connection is waited
-// out. Each captured game goes to a Scrying Pool tab opened from here (attach(), as the
-// Recent games bookmark does), or with `server` set, is posted to scry web.
+// out. With `server` set, each captured game is posted to scry web.
 //
 // Use: paste into the console (or a javascript_tool call) on dominion.games while logged in, then
 //   scryCapture.run(["184518886", ...])             // full capture; progress: scryCapture.status()
 //   scryCapture.run(ids, { mode: "kingdom" })       // only the kingdom, for games saved before it was read
-//   scryCapture.harvest({ minLevel: 50, skip })     // rated games of strong players, from their profiles
-//   scryCapture.ownProfile()                        // your name and your profile's latest games
 //   scryCapture.exportNext(25)                      // then press Cmd+C in the page; `pbpaste | scry import`
 (() => {
   if (window.scryCapture && window.scryCapture.running) return "a capture is running; call scryCapture.stop() first";
   const C = {
-    version: 7, // the bookmarks load this script again over an older copy
+    version: 8,
     minTurns: 3,
     pauseMs: 4000,
     gameTimeoutMs: 10 * 60 * 1000, // a game that takes longer is abandoned and the page reset
@@ -39,11 +36,6 @@
     startTimeoutMs: 2 * 60 * 1000,
     offlineWaitMs: 15 * 60 * 1000, // how long to wait for the client to come back after a logout or disconnect
     server: null, // e.g. "http://127.0.0.1:8765": post each captured game to scry web
-    target: null, // a Scrying Pool tab, from attach(): it gets each captured game instead
-    targetOrigin: null,
-    replies: {}, // request number -> its resolver, for the target tab's answers
-    seq: 0,
-    onResult: null, // called with each game's result
     results: {}, // id, or id+other for mode "other" -> {id, status: "ok"|"short"|"kingdom"|"server"|"error", record?, kingdom?, error?, at, exported?, delivered?}
     meta: {}, // id -> what a profile said about the game: {time, rated, players, levels, scores, row}
     queue: [], // [{id, mode: "full"|"kingdom"}]
@@ -391,40 +383,8 @@
       let timer;
       return Promise.race([p, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`gave up after ${Math.round(ms / 60000)} min`)), ms); })]).finally(() => clearTimeout(timer));
     },
-    // Uses a Scrying Pool tab this one opened: games go to it by postMessage, which
-    // the browser's rules for pages reaching apps on your device don't hold up.
-    attach(win, origin) {
-      this.target = win;
-      this.targetOrigin = new URL(origin).origin; // the page's address may have a path (GitHub Pages)
-      if (this.listening) return;
-      this.listening = true;
-      window.addEventListener("message", (e) => {
-        const d = e.data, f = d && this.replies[d.scryReply];
-        if (e.origin !== this.targetOrigin || !f) return;
-        delete this.replies[d.scryReply];
-        f(d);
-      });
-    },
-    // Sends the target tab a message and returns its answer, or null after ms.
-    request(type, data, ms = 60000) {
-      if (!this.target || this.target.closed) return Promise.resolve(null);
-      const n = ++this.seq;
-      return new Promise((resolve) => {
-        const timer = setTimeout(() => { delete this.replies[n]; resolve(null); }, ms);
-        this.replies[n] = (d) => { clearTimeout(timer); resolve(d); };
-        this.target.postMessage({ scry: type, seq: n, data }, this.targetOrigin);
-      });
-    },
-    tell(type, data) {
-      if (this.target && !this.target.closed) this.target.postMessage({ scry: type, data }, this.targetOrigin);
-    },
     async deliver(entry) {
       if (entry.status !== "ok" || entry.delivered) return;
-      if (this.target && !this.target.closed) {
-        const r = await this.request("game", entry.record);
-        if (r && r.ok) { entry.delivered = true; await this.save(entry); } else this.lastDeliveryError = r ? r.error : "the Scrying Pool tab didn't answer";
-        return;
-      }
       if (!this.server) return;
       const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 60000);
       try {
@@ -505,7 +465,6 @@
           this.queue.shift();
           await this.saveState();
           await this.deliver(entry);
-          if (this.onResult) this.onResult(entry);
           await this.sleep(this.pauseMs);
         }
         if (this.later) { this.queue = [...this.queue, ...this.later.filter((q) => !this.queue.some((x) => x.id === q.id))]; this.later = null; await this.saveState(); }
@@ -573,22 +532,6 @@
       await this.sleep(1500);
       return theirs();
     },
-    // Opens the Profile tab, which shows your own profile first, and returns your
-    // name (the one player in all its games) and the games.
-    async ownProfile() {
-      this.watchProfiles();
-      const mark = (this.seen || []).length;
-      const t = this.tab("Profile");
-      if (!t) throw new Error("no Profile tab (leave the table first)");
-      t.click();
-      await this.waitFor(() => (this.seen || []).length > mark, 15000, "your profile's games");
-      await this.sleep(1500);
-      const games = this.seen.slice(mark);
-      const names = games.map((r) => new Set((r.players || []).map((p) => p.name)));
-      const me = [...names[0]].find((n) => names.every((s) => s.has(n)));
-      if (!me) throw new Error("can't tell whose profile this is");
-      return { me, games };
-    },
     // Keeps what a profile lists about a game as its meta: when it was played,
     // whether it was rated, both players' levels and scores, who won (both names after
     // a tie) and who resigned, and a row like DomBot's.
@@ -654,40 +597,6 @@
       const summary = pick((this.summaries || []).slice(ms).pop(), ["wins", "losses", "ties", "currentRank", "currentLevel", "bestWinStreak", "bestLossStreak", "currentSkill", "currentDeviation"]);
       const h = (this.headToHeads || []).slice(mh).pop();
       return { player: who.name, id: who.id, me: me.name, summary, headToHead: h && { wins: h.wins, losses: h.losses, ties: h.ties, expected: h.expectedScore }, games };
-    },
-    // Visits the profiles of strong players and queues their rated two-player games
-    // where a player's level is above minLevel. It starts from your own profile's
-    // opponents (or seeds) and follows strong opponents from there.
-    async harvest({ seeds = [], minLevel = 50, maxProfiles = 30, me, skip = [], start = true } = {}) {
-      if (this.running) return "a run is going; the profile pages would interrupt it. Stop it first";
-      await this.load();
-      if (!me) me = (await this.ownProfile()).me;
-      const saved = new Set(skip.map(String)); // games already saved elsewhere
-      try { await this.leave(); } catch (e) { /* not at a table */ }
-      const level = {}, visited = new Set(), found = [];
-      const todo = [me, ...seeds];
-      while (todo.length && visited.size < maxProfiles) {
-        todo.sort((a, b) => (level[b] || 0) - (level[a] || 0));
-        const name = todo.shift();
-        if (visited.has(name)) continue;
-        visited.add(name);
-        let rs;
-        try { rs = await this.profile(name); } catch (e) { this.lastError = String(e.message || e); continue; }
-        for (const r of rs) {
-          const names = (r.players || []).map((p) => p.name);
-          if (names.length !== 2) continue;
-          const owner = names.find((n) => n.toLowerCase() === name.toLowerCase()) || name;
-          const other = names.find((n) => n !== owner) || names[1];
-          level[owner] = r.myLevel; level[other] = r.opponentLevel;
-          if (r.opponentLevel > minLevel && !visited.has(other) && !todo.includes(other)) todo.push(other);
-          const id = String(r.gameId);
-          if (!r.rated || Math.max(r.myLevel, r.opponentLevel) <= minLevel || this.meta[id] || saved.has(id)) continue;
-          found.push(this.noteGame(r, owner));
-        }
-      }
-      await this.saveState();
-      this.lastHarvest = { profiles: visited.size, found: found.length, strongSeen: Object.values(level).filter((l) => l > minLevel).length };
-      return start ? this.run(found) : this.lastHarvest;
     },
   };
   window.scryCapture = C;

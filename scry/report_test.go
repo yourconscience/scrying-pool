@@ -71,7 +71,7 @@ func TestNamesWithSpaces(t *testing.T) {
 	bot := "gamrevinu v. Finicky Villager\n1–1\n" +
 		"gamrevinu: 30, Finicky Villager: 20 (Provinces, 15.5 turns)\n1 (20m) — Moat, Witch — Empty piles: Province\n" +
 		"Finicky Villager: 25, gamrevinu: 12 (Resigned, 12 turns)\n2 (10m) — Village, Smithy\n"
-	res, err := process(chat, bot, false, time.Second)
+	res, err := process(chat, bot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestChatIsEscaped(t *testing.T) {
 }
 
 func TestWebFormatAndCSRF(t *testing.T) {
-	h := newHandler(time.Second)
+	h := newHandler()
 	post := func(origin, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "http://127.0.0.1:8765/api/format", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
@@ -145,7 +145,7 @@ func TestWebFormatAndCSRF(t *testing.T) {
 	}
 }
 
-// The Scry game bookmark posts a game from the dominion.games tab; the analysis
+// The capture script posts a game from the dominion.games tab; the analysis
 // page then reads it back turn by turn.
 func TestWebGames(t *testing.T) {
 	cpath := cartographer.DefaultClientPath()
@@ -155,7 +155,7 @@ func TestWebGames(t *testing.T) {
 	t.Setenv("SCRY_CLIENT", cpath)
 	t.Setenv("HOME", t.TempDir()) // the saved games go to a temporary user config folder
 	t.Setenv("XDG_CONFIG_HOME", "")
-	h := newHandler(time.Second)
+	h := newHandler()
 	call := func(method, path, origin, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "http://127.0.0.1:8765"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "text/plain")
@@ -220,30 +220,6 @@ func TestWebGames(t *testing.T) {
 	}
 	if _, ok := v.Cards["Copper"]; !ok {
 		t.Error("the view doesn't describe Copper")
-	}
-
-	// the Recent games page passes on the profile's levels, then lists the game with them
-	prof := `[{"id":"184426907","profile":{"time":"2026-10-08T10:00:00.000Z","rated":true,"players":["GarlicRamen","gamrevinu"],"levels":{"GarlicRamen":50,"gamrevinu":57.5}}}]`
-	if w := call("POST", "/api/profiles", "https://dominion.games", prof); w.Code != 403 {
-		t.Fatalf("profiles from another origin: %d", w.Code)
-	}
-	if w := call("POST", "/api/profiles", "", prof); w.Code != 200 || !strings.Contains(w.Body.String(), `"updated":1`) {
-		t.Fatalf("profiles: %d %s", w.Code, w.Body)
-	}
-	gdir, _ := gamesDir("")
-	scorePath := filepath.Join(gdir, "184426907.score.txt")
-	os.Chmod(scorePath, 0o444) // a saved game whose levels can't be written is an error, not a skip
-	if w := call("POST", "/api/profiles", "", strings.Replace(prof, "57.5", "57.6", 1)); w.Code != 500 {
-		t.Errorf("profiles on a read-only score file: %d %s", w.Code, w.Body)
-	}
-	os.Chmod(scorePath, 0o644)
-	var recent advisor.Recent
-	w = call("GET", "/api/recent?player=gamrevinu", "", "")
-	if err := json.Unmarshal(w.Body.Bytes(), &recent); err != nil || len(recent.Games) != 1 {
-		t.Fatalf("recent: %d %s", w.Code, w.Body)
-	}
-	if g := recent.Games[0]; g.MyLevel != 57.5 || g.OppLevel != 50 || g.Played == "" || g.Chance <= 0.5 {
-		t.Fatalf("recent game: %+v %v", g.Features, g.Chance)
 	}
 }
 
@@ -353,7 +329,7 @@ func TestCardImagesCoverClientCards(t *testing.T) {
 	}
 }
 
-// A site built from published data carries the Recent games page and its data.
+// A site built from published data carries the Games page and its data.
 func TestSiteFromData(t *testing.T) {
 	src, out := t.TempDir(), t.TempDir()
 	files := map[string]string{
@@ -370,13 +346,10 @@ func TestSiteFromData(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(out, "data", "recent.json")); err != nil || string(b) != files["recent.json"] {
 		t.Fatalf("recent.json: %v %s", err, b)
 	}
-	for _, page := range []string{"index.html", "recent.html"} {
+	for _, page := range []string{"index.html", "insights.html"} {
 		b, _ := os.ReadFile(filepath.Join(out, page))
 		if !strings.Contains(string(b), `<meta name="scry-data" content="static">`) {
 			t.Errorf("%s isn't the static page", page)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(out, "recent.js")); err != nil {
-		t.Error("no recent.js")
 	}
 }

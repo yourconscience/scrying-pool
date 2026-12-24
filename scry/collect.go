@@ -769,7 +769,7 @@ func publish(repo string, merge bool) error {
 			return err
 		}
 	}
-	body := "Profiles and Recent games rebuilt from the saved games by `scry collect -publish`."
+	body := "Profiles and latest games rebuilt from the saved games by `scry collect -publish`."
 	pr := exec.Command("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body)
 	pr.Dir = repo
 	out, err := pr.CombinedOutput()
