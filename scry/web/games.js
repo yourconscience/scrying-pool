@@ -276,6 +276,7 @@ function kingdom(g) {
   const cards = [...(g.kingdom || [])].sort((a, b) => !!g.took[b] - !!g.took[a] || copies(g.view.you, b) - copies(g.view.you, a) || a.localeCompare(b));
   for (const card of cards) {
     const took = !!g.took[card], past = history.filter((h) => h.took && h.took[card]);
+    const skipped = history.filter((h) => h.took && !h.took[card] && (h.kingdom || []).includes(card));
     const rec = el("span", "rec", past.length ? "" : "never taken");
     if (past.length) {
       const r = record(past, base), bar = el("span", "bar", el("i", r.cls), el("b"));
@@ -283,13 +284,14 @@ function kingdom(g) {
       bar.lastChild.style.left = pct(base);
       rec.append(`${pct(r.p)} of ${r.n}`, bar);
     }
+    if (past.length || skipped.length) rec.append(el("small", "", skipped.length ? `skipped ${pct(mean(skipped.map((h) => h.result)))} of ${skipped.length}` : "never skipped"));
     const b = el("button", "kc" + (took ? "" : " skip"), el("span", "name", card), el("span", "", `${copies(g.view.you, card)}, ${copies(g.view.them, card)}`), rec);
     b.type = "button";
     b.title = `Every game with ${card}`;
     b.addEventListener("click", () => { $("q").value = card; list(); scrollTo(0, 0); $("list").scrollTop = 0; if (narrow()) location.hash = ""; });
     box.append(b);
   }
-  box.append(el("p", "hint", `Copies are yours and theirs in the final decks. The score is over ${count(history.length, "saved game")}; the line is your overall ${pct(base)}. Green and orange mark a clear difference.`));
+  box.append(el("p", "hint", `Copies are yours and theirs in the final decks. The score is over ${count(history.length, "saved game")}; the line is your overall ${pct(base)}. Skipped is your score when the card was in the kingdom and you didn't take it. Green and orange mark a clear difference.`));
   return box;
 }
 
