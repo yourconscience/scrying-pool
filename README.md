@@ -2,64 +2,74 @@
 
 <h1>Scrying Pool</h1>
 
-<p><b>Replay your finished Dominion Online games and see what wins them.</b></p>
+<p><b>Finish a Dominion Online game, press a button, see where it was won or lost.</b></p>
 
-<p><a href="https://yourconscience.github.io/scrying-pool/"><b>Open the live page</b></a></p>
+<p><a href="https://yourconscience.github.io/scrying-pool/"><b>See an example</b></a></p>
 
 </div>
+
+## Start
+
+You need a Mac, Windows or Linux computer, a Chromium browser (Chrome, Edge, Brave, Aside) and dominion.games set to English.
+
+1. **Get the program and open it.** It opens http://127.0.0.1:8765 in your browser. Keep it running while you play.
+
+   On a Mac or Linux, in a terminal:
+
+   ```bash
+   curl -L https://github.com/yourconscience/scrying-pool/releases/latest/download/scrying-pool-$(uname -s)-$(uname -m).tar.gz | tar xz
+   ```
+
+   ```bash
+   scrying-pool/scry
+   ```
+
+   On Windows, download [scrying-pool-Windows.zip](https://github.com/yourconscience/scrying-pool/releases/latest/download/scrying-pool-Windows.zip), unpack it and open `scry.exe`. If Windows warns that it doesn't know the program, click **More info**, then **Run anyway**.
+
+2. **Add the extension.** Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder inside `scrying-pool`. Then reload the dominion.games tab.
+
+3. **Play.** When a game ends, press the extension's button: it shows how the game went and opens the full review.
+
+## What you get
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/icons/chart-line-up.svg" width="36" alt=""><br>
-<b>See what wins your games</b><br>
-Your win rate with a village, +Buy, trashing or an attack in the kingdom, by opening and by card. Clear differences show in green or red.
+<img src="docs/icons/clock-counter-clockwise.svg" width="36" alt=""><br>
+<b>A review of every game</b><br>
+How the lead moved turn by turn, what went well and badly, both final decks. League matches show all their games together.
 </td>
 <td width="50%" valign="top">
 <img src="docs/icons/users-three.svg" width="36" alt=""><br>
-<b>Compare two players</b><br>
-Put another player's profile next to yours and see where you differ.
+<b>Turn by turn</b><br>
+Step through a game and see the score, the money and where every card is.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/icons/clock-counter-clockwise.svg" width="36" alt=""><br>
-<b>Replay any game</b><br>
-Step through a game one turn at a time. See the score, the money and where every card is.
+<img src="docs/icons/chart-line-up.svg" width="36" alt=""><br>
+<b>What wins your games</b><br>
+After 20 games: your win rate with a village, +Buy, trashing or an attack in the kingdom, by opening and by card.
 </td>
 <td width="50%" valign="top">
 <img src="docs/icons/chats-circle.svg" width="36" alt=""><br>
 <b>Notes from a match chat</b><br>
-Paste the chat of a match. Get one short section per game with its kingdom and result. [Try it](https://yourconscience.github.io/scrying-pool/notes.html).
+Paste the chat of a match and get one short section per game. <a href="https://yourconscience.github.io/scrying-pool/notes.html">Try it</a> without installing anything.
 </td>
 </tr>
 </table>
 
-## Get your own profile
+## More
 
-Profiles are built from games saved on your computer, so this part runs locally. You need a dominion.games account and [Go](https://go.dev/dl/) 1.26 or newer.
-
-1. Install and start the app, then open http://127.0.0.1:8765:
-
-   ```bash
-   go install github.com/yourconscience/scrying-pool/scry@latest
-   ```
-
-   ```bash
-   scry web
-   ```
-
-2. Add the [browser extension](docs/capture.md#saving-each-game-as-it-ends): it saves each game as it ends, and its button shows the review. For older games there are bookmarks and a capture script; [Loading games](docs/capture.md) walks you through them.
-3. The app's Games page lists every saved game by day and match, with the review of each. Your profile is on the Stats page. To put it on the live page, follow [site-data/README.md](site-data/README.md).
-4. In the terminal, `scry games --last 10` reports on your latest games: score against expected, against your usual, and game by game. `scry games OPPONENT --ids ID ...` or a match on the Games page shows one match: points by source, final decks, the ending and the swing in each game, what went well and badly, and what repeated ([Match reports](docs/match-report.md), [Match review](docs/match-review.md)).
-5. Before a match, `scry scout PLAYER`, or the Scout page in `scry web`, loads your opponent's latest games and sets their openings, cards and styles beside yours ([Scouting an opponent](docs/capture.md#scouting-an-opponent)).
-6. At the end of a league season, `scry league -load FILE` sets every player of your division side by side from DomBot's `!match` replies pasted into FILE: records going first and second, $ per turn against their opponents, pile endings and leads lost on the last turn ([League review](docs/league.md)).
+- [Loading games](docs/capture.md): games you played before the extension, and the Games page on your phone.
+- [Scouting an opponent](docs/capture.md#scouting-an-opponent) and [comparing a league division](docs/league.md), on a Mac.
+- [How it works](docs/internals.md), for developers. To build it yourself: `go install github.com/yourconscience/scrying-pool/scry@latest` with [Go](https://go.dev/dl/) 1.26 or newer.
 
 ## Good to know
 
-- **Private.** Your games stay on your computer. Nothing is sent anywhere unless you publish your profile or turn on DomBot lookups.
-- **Finished games only.** The dominion.games Terms of Service ban tools that help during a game.
+- **Private.** Your games stay on your computer. Nothing is sent anywhere unless you publish your profile.
+- **Finished games only.** The dominion.games Terms of Service ban tools that help during a game, so while one is on, the button shows nothing.
 - **Card art** belongs to Rio Grande Games. The app shows images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator); none are stored here.
-- **Not affiliated** with Shuffle iT, Rio Grande Games, DomBot or the Dominion League. How it works is in [docs/internals.md](docs/internals.md).
+- **Not affiliated** with Shuffle iT, Rio Grande Games, DomBot or the Dominion League.
 
-<sub>Icons: [Phosphor](https://phosphoricons.com) (MIT).</sub>
+<sub>Code: [MIT](LICENSE). Icons: [Phosphor](https://phosphoricons.com) (MIT).</sub>

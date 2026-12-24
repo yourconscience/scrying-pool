@@ -435,7 +435,7 @@ async function load() {
     history = profile.games;
   } else {
     const d = await getJSON("/api/insights");
-    games = history = d.games;
+    games = history = d.games || [];
   }
   games = [...games].sort((a, b) => b.id.length - a.id.length || (a.id < b.id ? 1 : -1));
   byID.clear();
@@ -446,7 +446,8 @@ async function load() {
 
 // Games the extension saves while this page is open show up when you come back to it.
 async function refresh() {
-  if (STATIC || document.hidden || !games.length) return;
+  if (STATIC || document.hidden) return;
+  if (!games.length) return begin();
   const r = await getJSON("/api/recent").catch(() => null);
   if (r && r.games.length && r.games[0].id !== games[0].id) { await load(); route(); }
 }
@@ -455,6 +456,7 @@ async function refresh() {
 let following = false;
 async function follow() {
   const run = await getJSON("/api/report/load").catch(() => null);
+  $("fetch").hidden = !run || !run.can;
   if (!run || !run.started) return;
   $("load").disabled = run.running;
   const last = run.log[run.log.length - 1] || "";
@@ -465,7 +467,6 @@ async function follow() {
 }
 if (STATIC) $("q").placeholder = "Opponent";
 else {
-  $("fetch").hidden = false;
   $("load").addEventListener("click", async () => {
     try { await getJSON("/api/report/load", { last: "25", ids: $("ids").value }); follow(); } catch (e) { $("load-note").textContent = e.message; }
   });
@@ -477,4 +478,12 @@ $("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeo
 $("period").addEventListener("change", list);
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", refresh);
-load().then(route, (e) => { $("sum").textContent = ""; showError(e.message); });
+// Before the first game: what's left to set up. It looks again when you come back.
+async function begin() {
+  const { versions } = await getJSON("/api/client");
+  await load().catch((e) => { if (versions.length) throw e; });
+  $("start").hidden = games.length > 0;
+  $("start-ext").classList.toggle("done", versions.length > 0);
+  if (games.length) route();
+}
+(STATIC ? load().then(route) : begin()).catch((e) => { $("sum").textContent = ""; showError(e.message); });

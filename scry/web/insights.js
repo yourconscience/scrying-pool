@@ -882,6 +882,7 @@ async function show(name) {
   update(true);
 }
 async function start() {
+  if (!STATIC && !(await getJSON("/api/games")).length) return location.replace("./"); // the first steps are there
   const d = await getJSON(STATIC ? "data/players.json" : "/api/players");
   players = d.players || [];
   for (const p of players) {

@@ -2,8 +2,8 @@
 // world) because what it reads lives in the client's own objects. When the server says a
 // game finished (tableService.gameResult, set on GAME_FINISHED), it reads the game's log,
 // the score screen, the kingdom and each player's final score, in the shape the capture
-// script exports for `scry import` (scry/web/capture.js), and hands it to relay.js. It
-// only reads the page.
+// script exports for `scry import` (scry/web/capture.js), and hands it to relay.js. Once per
+// page it also hands over the client's tables. It only reads the page.
 //
 // The log comes from the client's log model (the rendered line of every entry), which
 // outlives the log panel; a copy of the panel taken every tick while the game runs is the
@@ -22,6 +22,7 @@
   let panelLog = []; // the log panel's lines, copied every tick while it shows
   let pending = null; // a finished game waiting for its score screen: {result, since}
   let started = false;
+  let clientSent = false;
   let liveSent = 0; // when the extension last heard that a game is on
 
   // The client's log updates carry the game object; keep the latest one.
@@ -33,7 +34,28 @@
     P.scrySaveLogsHooked = true;
   };
 
-  // Same line format as capture.js and the Copy log bookmark.
+  // The client's log templates and card tables, which scry reads the logs with. They
+  // belong to 2nd Shuffle, so the app takes them from your own client.
+  const tables = () => {
+    const E = window.EnglishLogEntries, N = window.LogEntryNames;
+    if (!E || !N || !window.EnglishCardNames || !window.CardNames) return null;
+    const src = [...document.scripts].map((s) => s.src).join(" ");
+    const version = (/dominion-webclient-body-([\d.]+?)(\.min)?\.js/.exec(src) || [])[1] || "unknown";
+    return {
+      source: "dominion.games web client " + version + ", read from the page",
+      version,
+      templates: Object.entries(N).map(([name, v]) => ({ name, english: E[v.uuid], lineClass: v.lineClass || "" })),
+      names: Object.entries(window.EnglishCardNames).map(([k, v]) => ({ key: k, singular: v.singular, plural: v.plural, noun: v.noun })),
+      cards: Object.entries(window.CardNames).map(([k, c]) => ({
+        key: k, name: c.name, expansion: c.expansion && c.expansion.name,
+        cost: c.cost && { coin: c.cost.coin, potion: c.cost.potion, debt: c.cost.debt, special: c.cost.isSpecial },
+        types: (c.types || []).map((t) => t.name),
+      })),
+      zones: Object.keys(window.EnglishZoneNames || {}),
+    };
+  };
+
+  // Same line format as capture.js.
   const lines = (rows) => rows.map((r) => {
     const m = /padding-left:\s*([\d.]+)%/.exec(r.getAttribute("style") || "");
     const level = m ? Math.round(parseFloat(m[1]) / 4.54545) : 0;
@@ -110,6 +132,11 @@
 
   const check = () => {
     hook();
+    const client = !clientSent && tables();
+    if (client) {
+      clientSent = true;
+      window.postMessage({ scrySaveLogs: "client", client }, location.origin);
+    }
     let ts, me;
     try {
       const inj = window.angular && angular.element(document.body).injector();

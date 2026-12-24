@@ -49,7 +49,7 @@ func TestLookupAndCosts(t *testing.T) {
 
 func TestArtRouteOnlyServesCardArt(t *testing.T) {
 	t.Setenv("SCRY_ART_DIR", t.TempDir())
-	h := newHandler(0)
+	h := newHandler()
 	for _, path := range []string{"/art/..%2F..%2Fetc%2Fpasswd", "/art/NotACardArt.jpg"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))

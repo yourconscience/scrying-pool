@@ -32,23 +32,14 @@
 </header>
 
 <main>
-  <p id="static-note" class="note" hidden>This page runs entirely in your browser and sends nothing anywhere. For game results, DM <strong>DomBot</strong> on Discord with <code>!match player1, player2</code> and paste its reply in the second box. The <a href="https://github.com/yourconscience/scrying-pool">local app</a> can ask DomBot for you.</p>
+  <p id="static-note" class="note" hidden>This page runs entirely in your browser and sends nothing anywhere.</p>
 
   <form id="form">
     <label for="chat">Match chat <span class="hint">(copy the chat box after the match; starts with "Match #… created")</span></label>
     <textarea id="chat" rows="12" required placeholder="Match #8605 created&#10;Alice: Good luck and have fun!&#10;…&#10;Match: Alice 1, Bob 0"></textarea>
 
-    <fieldset>
-      <legend>Game results from DomBot (optional)</legend>
-      <label class="check" id="ask-row">
-        <input type="checkbox" id="ask">
-        <span>Ask DomBot automatically from my Discord account <span class="hint" id="ask-hint"></span></span>
-      </label>
-      <details id="paste-box">
-        <summary>…or paste DomBot's <code>!match player1, player2</code> reply</summary>
-        <textarea id="dombot" rows="8" placeholder="Alice v. Bob&#10;4–2&#10;Games beginning …"></textarea>
-      </details>
-    </fieldset>
+    <label for="dombot">Game results from DomBot <span class="hint">(optional: on Discord, DM DomBot <code>!match player1, player2</code> and paste its reply)</span></label>
+    <textarea id="dombot" rows="8" placeholder="Alice v. Bob&#10;4–2&#10;Games beginning …"></textarea>
 
     <div class="buttons">
       <button type="submit" id="go">Format notes</button>

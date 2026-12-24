@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -323,9 +324,31 @@ func gamesDir(dir string) (string, error) {
 func loadClient() (*cartographer.Client, error) {
 	cpath := cartographer.DefaultClientPath()
 	if cpath == "" {
-		return nil, fmt.Errorf("no dominion.games client tables found; export them first (see docs/capture.md)")
+		return nil, errors.New("scry hasn't seen your dominion.games client yet: add the browser extension and open dominion.games")
 	}
 	return cartographer.LoadClient(cpath)
+}
+
+var reClientVersion = regexp.MustCompile(`^[\w.]+$`) // it goes into a file name
+
+// saveClient stores client tables, as the extension reads them from the
+// dominion.games page.
+func saveClient(b []byte) (client *cartographer.Client, path string, err error) {
+	if client, err = cartographer.ParseClient(b); err != nil {
+		return nil, "", fmt.Errorf("not client tables: %w", err)
+	}
+	if !reClientVersion.MatchString(client.Version) {
+		return nil, "", fmt.Errorf("bad client version %q", client.Version)
+	}
+	dir, err := cartographer.ClientDir()
+	if err != nil {
+		return nil, "", err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, "", err
+	}
+	path = filepath.Join(dir, "webclient-"+client.Version+".json")
+	return client, path, os.WriteFile(path, b, 0o644)
 }
 
 // checkGames runs the cartographer check on saved logs: each <id>.log with its

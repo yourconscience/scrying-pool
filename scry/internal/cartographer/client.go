@@ -13,7 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -114,11 +116,19 @@ func DefaultClientPath() string {
 		return ""
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "webclient-*.json"))
-	sort.Strings(files)
 	if len(files) == 0 {
 		return ""
 	}
-	return files[len(files)-1]
+	return slices.MaxFunc(files, func(a, b string) int { return slices.Compare(versionOf(a), versionOf(b)) })
+}
+
+// versionOf reads the version in a file name as numbers, so 2.10.0 comes after 2.9.1.
+func versionOf(path string) (v []int) {
+	for _, n := range strings.Split(reVersion.FindString(filepath.Base(path)), ".") {
+		i, _ := strconv.Atoi(n)
+		v = append(v, i)
+	}
+	return v
 }
 
 // LoadClient reads exported client tables from a file.
@@ -134,7 +144,7 @@ func LoadClient(path string) (*Client, error) {
 	return c, nil
 }
 
-// ParseClient reads exported client tables, as copied by the "Copy client tables" bookmark.
+// ParseClient reads exported client tables, as the extension reads them from the page.
 func ParseClient(b []byte) (*Client, error) {
 	var f clientFile
 	if err := json.Unmarshal(b, &f); err != nil {

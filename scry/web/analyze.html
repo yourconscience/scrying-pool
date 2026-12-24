@@ -37,18 +37,10 @@
 
   <section id="fetch" class="panel fetch" hidden>
     <h2>Game <span class="gid"></span> isn't saved yet</h2>
-    <p>Load it from dominion.games in the browser you're logged in with:</p>
-    <ol>
-      <li>One time: drag this to your bookmarks bar: <a id="bookmark" class="bookmark" href="#" draggable="true">Scry game</a></li>
-      <li>In your dominion.games tab, on the lobby screen, click <strong>Scry game</strong> and enter <code class="gid"></code> <button type="button" id="copy-id" class="secondary small">Copy</button>. No tab open? <button type="button" id="open-dg" class="secondary small">Open dominion.games</button></li>
-      <li>The tab loads the game at its last decision with a bot in the other seat, ends it and sends the log here. The first time, the browser may ask whether dominion.games may connect to apps on this device: allow it. This page opens the game as soon as it arrives.</li>
-    </ol>
-    <p class="waiting" id="waiting"><span class="dot" aria-hidden="true"></span> Waiting for game <span class="gid"></span>…</p>
-    <details>
-      <summary>Or paste a game the bookmark copied</summary>
-      <textarea id="paste" rows="5" placeholder='{"id":"184518886","log":"# scrying-pool log v1…"}'></textarea>
-      <div class="buttons"><button type="button" id="paste-go">Add game</button></div>
-    </details>
+    <p>The <a href="https://github.com/yourconscience/scrying-pool#start">extension</a> saves the games you finish while it's on.</p>
+    <div class="buttons" id="can-load" hidden><button type="button" id="load">Load it from dominion.games</button></div>
+    <p class="hint" id="load-note"></p>
+    <p class="waiting" id="waiting" hidden><span class="dot" aria-hidden="true"></span> Waiting for game <span class="gid"></span>…</p>
   </section>
 
   <section id="game" hidden>

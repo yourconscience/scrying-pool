@@ -2,25 +2,19 @@
 
 How Scrying Pool gets your finished games out of dominion.games. Back to the [README](../README.md).
 
-## First-time setup
+## Saving each game as it ends
 
-Needs Go 1.26+ and a browser where you're logged in to dominion.games.
+[The README](../README.md#start) has the steps: start the program, add the extension, play. From a clone, `go run ./scry` starts the program (Go 1.26 or newer) and the extension is the `extension` folder.
 
-```bash
-go install github.com/yourconscience/scrying-pool/scry@latest
-scry web
-```
+The extension hands every game you finish on dominion.games to the app on this computer, with no replay: the log as the game showed it to you, the score screen, the kingdom and both players. Its toolbar button then shows the game's lead by turn, what stood out and the other games of that day, and opens the review on the app's Games page.
 
-Then open http://127.0.0.1:8765. From a clone, `go run ./scry web` does the same.
-
-1. **One time: export the client's log grammar.** Run `scry bookmarklet -client`, save the printed `javascript:` link as a bookmark, click it on dominion.games, then run `pbpaste | scry client save`. The log parser reads lines with these tables. They belong to 2nd Shuffle, so they stay on your machine instead of in this repo.
-2. **Open Analyze a game** and type a game number. It's on your dominion.games profile, in DomBot's `!game` reply, or in a log's first line (`Game #184518886`).
-3. **If the game isn't saved yet,** drag the page's **Scry game** link to your bookmarks bar. In your dominion.games tab, on the lobby screen, click it and enter the number.
-
-The tab then loads the game, plays it out against a bot and sends it to the app, and the analysis page opens it.
-
-- The bookmark posts to `http://127.0.0.1:8765/api/games`. The first time, the browser may ask whether dominion.games may connect to apps on this device: allow it. Until you answer, the request waits. (In Brave 155 on 2026-10-11 the request from the dominion.games tab hung like this.)
-- If the post doesn't get through in a minute, the bookmark copies the game to the clipboard instead. Paste it into the page's **Or paste a game** box.
+- **Client tables.** The log parser reads lines with your client's own log templates and card tables, in English. They belong to 2nd Shuffle, so they aren't in this repository: the extension reads them from the dominion.games page and gives them to the app, once for each version of the client.
+- A game that ends while the app isn't running waits in the extension. It goes out with the next game, when the browser starts or when you press the button. One the app refuses stays, with the reason in the popup.
+- While a game is on, the button shows no reviews: the dominion.games Terms of Service and the League's rules allow no outside help during a game.
+- When the server reports the game finished (the client's `tableService.gameResult`), it reads the game: the log from the client's log model, which outlives the log panel, the score screen, and each player's final score into the row. A game that was already finished when the page loaded is skipped. So are games while `scry collect` or `scry scout` is replaying games in the tab, and games with the bot (Lord Rattington) in a seat.
+- The log names your own cards and has the game's last move, which a replay misses. Its header names both players' rating levels (`0	johnHatrick|: 54.13`), which go into the score file, so the report shows a win chance. The date is when the game ended.
+- `scry collect` skips a game already saved this way.
+- To start the app at login on a Mac, put a launchd agent in `~/Library/LaunchAgents` that runs `scry web` with `RunAtLoad` and `KeepAlive`, and load it with `launchctl bootstrap gui/$(id -u) FILE`. With 850 saved games it takes about 140 MB, and 870 MB for the few seconds it reads them.
 
 ## How loading a game works
 
@@ -36,18 +30,6 @@ As tested on 2026-10-11:
 - **Profiles.** A player's Profile tab lists their 25 latest games (`ProfileResult`): game number, time, whether it was rated, both players' rating levels, the scores, each player's rank, who resigned and the kingdom. The rank decides who won: of 100 games on 2026-12-15, the scores alone gave 17 wrong results, 16 of them resignations. `collect` adds the result to the games it saved before. The search on that tab opens anyone's profile.
 
 The capture clicks only the client's own buttons (My Table, Load Old Game, Load from End, the bot seat, Ready, Resign, Yes, Ok, Leave Table, the Profile tab and its player search) and reads the page. Use it on finished games only: the dominion.games Terms of Service ban tools that give a competitive advantage (§2A). Loading hundreds of games a night is heavy use of the client, and the account carries that risk.
-
-## Your latest games
-
-The app's **Recent games** page sums up your 25 latest rated two-player games the way DomBot's `!results` does: your score against the score your rating levels predicted, how strong your opponents were, your level, your wins against your losses, and each game. To fill it from dominion.games:
-
-1. Drag the page's **Recent games** link to your bookmarks bar.
-2. In your dominion.games tab, on the lobby screen, click it. It opens the Recent games page in a tab of its own (if the browser blocks it, allow pop-ups for dominion.games and click again), reads your Profile tab and sends the page your latest games with their dates, scores and both players' levels.
-3. It then loads the games the app hasn't saved, one at a time, and the page saves each one as it arrives. Leave the dominion.games tab be meanwhile. On 2026-10-14, 25 games took 8 minutes: 21 saved, 2 AFK, 1 the server couldn't load, and 1 timed out twice waiting for its log.
-
-The live site has a copy at https://yourconscience.github.io/scrying-pool/recent.html. Its **Update** button opens dominion.games; click the Recent games bookmark there (drag it from that page: it reports to the live page, not to the app), and your profile's latest games come back to the page, which keeps them in that browser. **Publish** writes them to the site for every device ([site-data/README.md](../site-data/README.md)).
-
-The two tabs talk by `postMessage`, so the browser's question about dominion.games connecting to apps on this device doesn't come up. If a game fails, it's tried once more after the others. Clicked again (after a reload, say), the bookmark sends games it loaded before instead of loading them again.
 
 ## Many games at once
 
@@ -71,7 +53,9 @@ For an unattended run (overnight):
 - The machine must not sleep (on macOS, `caffeinate -i` or an app like Amphetamine keeps it awake). Captures can run in a hidden tab.
 - With `scryCapture.server = "http://127.0.0.1:8765"`, each game is posted to a `scry web` on the same machine as soon as it's captured. The browser may first ask whether dominion.games may connect to apps on the device.
 
-For a single game without the app, the **Copy log** bookmark (`scry bookmarklet`) copies the log of a game you loaded yourself: `pbpaste > game.log`, then `scry review game.log`.
+## Older games on a Mac
+
+On the Games page, **Missing a game?** loads your 25 latest rated games that aren't saved, and any others by number. It runs `scry games`, which drives the dominion.games tab as described below. On Windows and Linux, use the script above.
 
 ## Every day on a Mac
 
@@ -92,19 +76,6 @@ For a single game without the app, the **Copy log** bookmark (`scry bookmarklet`
 To run it by hand, use `tools/collect.sh` (`SCRY_HOST=HOST tools/collect.sh` from another machine), not plain `scry collect` over ssh: there the browser and the keychain refuse it. The script runs one launchd job, shows its output and exits with its code; its header says why, and what stops a run.
 
 To run it every morning and publish on Sundays, put two launchd agents in `~/Library/LaunchAgents` (`scry collect -notify` daily, `scry collect -notify -publish REPO -merge` weekly, with `StartCalendarInterval`) and load them with `launchctl bootstrap gui/$(id -u) FILE`. A Mac that was asleep at that time runs the job when it wakes. The agents run the installed binary: rebuild it (`go build -o ~/.local/bin/scry ./scry`) after changes to what the site reads, or the weekly run publishes data in the old shape.
-
-## Saving each game as it ends
-
-The extension in `extension/` hands every game you finish on dominion.games to the app on this computer, with no replay: the log as the game showed it to you, the score screen, the kingdom and both players. Its toolbar button then shows the game's lead by turn, what stood out and the other games of that day, and opens the review on the app's Games page. It's for Aside, Brave, Chrome and other Chromium browsers.
-
-1. Open the browser's extensions page (`brave://extensions`, `chrome://extensions`), turn on Developer mode, click **Load unpacked** and pick the `extension` folder of this repository. Reload the dominion.games tab.
-2. Keep `scry web` running. To start it at login, put a launchd agent in `~/Library/LaunchAgents` that runs `scry web` with `RunAtLoad` and `KeepAlive`, and load it with `launchctl bootstrap gui/$(id -u) FILE`. With 850 saved games it takes about 140 MB, and 870 MB for the few seconds it reads them.
-
-- A game that ends while the app isn't running waits in the extension. It goes out with the next game, when the browser starts or when you press the button. One the app refuses stays, with the reason in the popup.
-- While a game is on, the button shows no reviews: the dominion.games Terms of Service and the League's rules allow no outside help during a game.
-- When the server reports the game finished (the client's `tableService.gameResult`), it reads the game: the log from the client's log model, which outlives the log panel, the score screen, and each player's final score into the row. A game that was already finished when the page loaded is skipped. So are games while `scry collect` or `scry scout` is replaying games in the tab, and games with the bot (Lord Rattington) in a seat.
-- The log names your own cards and has the game's last move, which a replay misses. Its header names both players' rating levels (`0	johnHatrick|: 54.13`), which go into the score file, so the report shows a win chance. The date is when the game ended.
-- `scry collect` skips a game already saved this way.
 
 ## The Games page on your phone
 

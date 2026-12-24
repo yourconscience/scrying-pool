@@ -9,9 +9,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,48 +21,40 @@ import (
 )
 
 const usageText = `usage:
-  scry web [-addr 127.0.0.1:8765]                  local web UI
-  scry format [-dombot FILE | -ask] CHAT_FILE      chat (+ DomBot results) -> Markdown
-  scry match PLAYER1 PLAYER2                       ask DomBot "!match PLAYER1, PLAYER2"
-  scry ask '<command>'                             send any DomBot command, e.g. '!game 184206813'
+  scry                                             start the app and open it in the browser
+  scry web [-addr 127.0.0.1:8765] [-host NAME]     the app alone (-host: another name it answers to)
+  scry format [-dombot FILE] CHAT_FILE             match chat (+ DomBot's pasted "!match" reply) -> Markdown
   scry cards sync [-kinds kingdom,landscape]       download card art from the Dominion Strategy wiki
-  scry bookmarklet [-client]                       print the "Copy log" (or "Copy client tables") bookmark
-  scry client save [FILE]                          store client tables copied by the bookmark (stdin if no FILE)
   scry import [-dir DIR] [-min-turns 3] [FILE]     save games exported by the capture script and check each one
   scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave or $SCRY_BROWSER (macOS), or just these
   scry collect -other N [GAME ...]                 load saved games from the second seat too, so they name both players' cards
   scry scout [-n 25] [-offline] [-json] PLAYER     load a player's latest games and compare their play with yours
   scry games [PLAYER] [--last 10 | --ids ID ...]   report on your latest games or the games you name (-offline, -json)
   scry league [-load] [-json] FILE                 compare a league division's players from DomBot "!match" replies pasted into FILE
-  scry check [-prior FILE] [DIR or LOG_FILES]    check saved logs against score screens (and final scores)
-  scry review [-names "Bot=Player"] [-json] LOG    turn table and final decks for a copied game log
-  scry features [-me NAME] [-profiles] [-dir DIR]  one CSV row per saved game (or what each card does per play)
-  scry db [-o FILE] [-dir DIR]                     build an SQLite database of the saved games
   scry site [-o DIR] [-players "a,b"] [-data DIR]  the Games and Stats pages as a static site, one profile per player
 
--ask, match and ask DM DomBot from your Discord account (see docs/match-notes.md for the token and the ToS risk).
-Run "scry <command> -h" for flags.
+Run "scry <command> -h" for flags. docs/internals.md lists the commands for development.
 `
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usageText)
-		os.Exit(2)
+	if len(os.Args) < 2 { // opened with a double click, say
+		go openPage("http://127.0.0.1:8765")
+		err := serve("127.0.0.1:8765")
+		time.Sleep(time.Second) // when it runs already, its page still opens
+		fail(err)
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	out := fs.String("o", "", "write output to this file instead of stdout")
-	timeout := fs.Duration("timeout", 45*time.Second, "how long to wait for DomBot's reply")
 	var err error
 	switch cmd {
 	case "web":
 		addr := fs.String("addr", "127.0.0.1:8765", "listen address (keep it on localhost)")
 		fs.StringVar(&allowedHost, "host", "", "another host name the app answers to, for a private proxy such as Tailscale Serve")
 		fs.Parse(args)
-		err = serve(*addr, *timeout)
+		err = serve(*addr)
 	case "format":
 		botFile := fs.String("dombot", "", "file with DomBot's !match summary (copied from Discord)")
-		ask := fs.Bool("ask", false, "fetch the summary from DomBot over Discord DM")
 		fs.Parse(args)
 		if fs.NArg() != 1 {
 			fail(fmt.Errorf("format needs one CHAT_FILE"))
@@ -77,37 +70,12 @@ func main() {
 			}
 		}
 		var res result
-		if res, err = process(string(chat), string(bot), *ask, *timeout); err == nil {
+		if res, err = process(string(chat), string(bot)); err == nil {
 			for _, w := range res.Warnings {
 				fmt.Fprintln(os.Stderr, "warning:", w)
 			}
 			err = emit(*out, res.Markdown)
 		}
-	case "match", "ask":
-		raw := fs.String("raw", "", "also save DomBot's raw reply JSON to this file")
-		fs.Parse(args)
-		var command string
-		switch {
-		case cmd == "match" && fs.NArg() == 2:
-			command = fmt.Sprintf("!match %s, %s", fs.Arg(0), fs.Arg(1))
-		case cmd == "ask" && fs.NArg() == 1:
-			command = fs.Arg(0)
-		default:
-			fmt.Fprint(os.Stderr, usageText)
-			os.Exit(2)
-		}
-		fmt.Fprintf(os.Stderr, "sending %q to DomBot...\n", command)
-		msgs, aerr := askDomBot(command, *timeout)
-		if aerr != nil {
-			fail(aerr)
-		}
-		if *raw != "" {
-			b, _ := json.MarshalIndent(msgs, "", "  ")
-			if err = os.WriteFile(*raw, b, 0o644); err != nil {
-				fail(err)
-			}
-		}
-		err = emit(*out, renderMessages(msgs, time.Local))
 	case "review":
 		namesFlag := fs.String("names", "", `rename players, e.g. "Lord Rattington=UtagawaLk" (comma-separated); by default the seats' original players from the saved score screen next to the log`)
 		asJSON := fs.Bool("json", false, "print players, turns (with decks, zones and counters), final decks, VP and Supply piles as JSON")
@@ -125,11 +93,7 @@ func main() {
 				names[strings.TrimSpace(from)] = strings.TrimSpace(to)
 			}
 		}
-		cpath := cartographer.DefaultClientPath()
-		if cpath == "" {
-			fail(fmt.Errorf("no dominion.games client tables found; export them first (see docs/capture.md) or set SCRY_CLIENT"))
-		}
-		client, cerr := cartographer.LoadClient(cpath)
+		client, cerr := loadClient()
 		if cerr != nil {
 			fail(cerr)
 		}
@@ -157,15 +121,6 @@ func main() {
 		} else {
 			err = emit(*out, reviewMarkdown(client, g, in))
 		}
-	case "bookmarklet":
-		clientTables := fs.Bool("client", false, `print the "Copy client tables" bookmark instead of "Copy log"`)
-		fs.Parse(args)
-		file := "web/bookmarklet.js"
-		if *clientTables {
-			file = "web/bookmarklet-client.js"
-		}
-		src, _ := webFiles.ReadFile(file)
-		fmt.Println(bookmarklet(string(src)))
 	case "import":
 		dir := fs.String("dir", "", "where to write <id>.log and <id>.score.txt (default: <user config>/scrying-pool/games)")
 		minTurns := fs.Int("min-turns", 3, "skip games where a player had fewer turns (AFK opponents)")
@@ -371,21 +326,11 @@ func main() {
 		if rerr != nil {
 			fail(rerr)
 		}
-		client, cerr := cartographer.ParseClient(b)
-		if cerr != nil {
-			fail(fmt.Errorf("not client tables from the Copy client tables bookmark: %w", cerr))
+		client, path, serr := saveClient(b)
+		if serr != nil {
+			fail(serr)
 		}
-		dir, derr := cartographer.ClientDir()
-		if derr != nil {
-			fail(derr)
-		}
-		if derr = os.MkdirAll(dir, 0o755); derr != nil {
-			fail(derr)
-		}
-		path := filepath.Join(dir, "webclient-"+client.Version+".json")
-		if err = os.WriteFile(path, b, 0o644); err == nil {
-			fmt.Printf("saved %d templates and %d cards (client %s) to %s\n", len(client.Templates), len(client.Cards), client.Version, path)
-		}
+		fmt.Printf("saved %d templates and %d cards (client %s) to %s\n", len(client.Templates), len(client.Cards), client.Version, path)
 	case "cards":
 		kinds := fs.String("kinds", "", "comma-separated card kinds (kingdom, landscape, basic, other); empty means all")
 		if len(args) == 0 || args[0] != "sync" {
@@ -421,20 +366,17 @@ func emit(path, text string) error {
 	return nil
 }
 
-// bookmarklet turns a script into a javascript: link.
-func bookmarklet(src string) string {
-	return "javascript:" + url.PathEscape(stripComments(src))
-}
-
-// stripComments drops a script's comment lines, blank lines and indentation.
-func stripComments(src string) string {
-	var code []string
-	for _, l := range strings.Split(src, "\n") {
-		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "//") {
-			code = append(code, t)
-		}
+// openPage opens an address in the default browser.
+func openPage(url string) {
+	time.Sleep(300 * time.Millisecond) // the server starts meanwhile
+	switch runtime.GOOS {
+	case "darwin":
+		exec.Command("open", url).Run()
+	case "windows":
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Run()
+	default:
+		exec.Command("xdg-open", url).Run()
 	}
-	return strings.Join(code, "\n")
 }
 
 func fail(err error) {

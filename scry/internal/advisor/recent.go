@@ -5,8 +5,8 @@ import (
 	"sort"
 )
 
-// Recent is a player's latest saved games, newest first. The Recent games page
-// sums them up the way DomBot's !results does (scry/web/recent.js).
+// Recent is a player's latest saved games, newest first. The published
+// Games page lists them.
 type Recent struct {
 	Me    string       `json:"me"`
 	Games []RecentGame `json:"games"`
@@ -22,8 +22,7 @@ type RecentGame struct {
 // level is 50 + 7.5 × (μ − 2φ) (as DomBot's !results shows: 55.82 for μ 1.05,
 // φ 0.137), so with similar φ the level difference over 7.5 is the μ difference,
 // and the win chance is 1 / (1 + e^−Δμ), the model markus's statistics used.
-// It's an estimate: φ differs between players. recent.js uses the same formula
-// for games it knows only from a profile.
+// It's an estimate: φ differs between players. games.js uses the same formula.
 func WinChance(myLevel, oppLevel float64) float64 {
 	return 1 / (1 + math.Exp(-(myLevel-oppLevel)/7.5))
 }
