@@ -100,7 +100,7 @@ type ZoneMiss struct {
 // attacked player's). Their reveals take the cards out of the deck until they
 // go somewhere; the rest go back on top.
 //
-// The first editions' cards are here too, for the engine's games.
+// The first editions' cards are here too.
 var deckLookers = names("Adventurer", "Advisor", "Apothecary", "Archive", "Bandit", "Border Guard", "Cardinal",
 	"Carnival", "Cartographer", "Catacombs", "Crystal Ball", "Duchess", "Envoy",
 	"Famine", "Foresight", "Forest Dwellers", "Fortune Hunter", "Gamble", "Ghost",

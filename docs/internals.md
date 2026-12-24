@@ -95,7 +95,7 @@ On 2026-10-12, over 243 games of gamrevinu, the page showed 52% wins overall, 59
 ## CLI
 
 ```bash
-scry web                                              # Games, Stats, Scout, Turn by turn, Match notes, Engine
+scry web                                              # Games, Stats, Scout, Turn by turn, Match notes
 scry client save [FILE]                               # store client tables from the Copy client tables bookmark
 scry bookmarklet [-client]                            # print the Copy log (or Copy client tables) bookmark
 scry import [-dir DIR] [-min-turns 3] batch.jsonl     # save captured games and check each one

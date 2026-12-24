@@ -10,7 +10,7 @@ import (
 // "when scoring" rules of cards, landmarks, the Plateau Shepherds ally and the
 // Misery states. Final scores were checked against DomBot's results for the
 // saved games (see the tests). The cards the second editions removed (Great
-// Hall, Silk Road, ...) are scored for the engine's games.
+// Hall, Silk Road, ...) are scored too.
 
 var fixedVP = map[string]int{
 	"Estate": 1, "Duchy": 3, "Province": 6, "Colony": 10, "Curse": -1,
