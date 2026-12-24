@@ -187,6 +187,7 @@ async function askForGame(id) {
   $("load-note").textContent = "";
   const run = await api("/api/report/load");
   $("can-load").hidden = !run.can;
+  if (run.running) return followLoad(id); // started before this page was opened
   if (run.can) $("load-note").textContent = "It takes over the dominion.games tab for about 20 seconds, so not during a match.";
 }
 
@@ -198,6 +199,11 @@ $("load").addEventListener("click", async () => {
     $("load-note").textContent = e.message;
     return;
   }
+  followLoad(id);
+});
+
+// Waits for the run that loads games, then looks for the game again.
+function followLoad(id) {
   $("load").disabled = true;
   $("waiting").hidden = false;
   waiting = setInterval(async () => {
@@ -211,7 +217,7 @@ $("load").addEventListener("click", async () => {
       loadSaved();
     }
   }, 3000);
-});
+}
 
 function stopWaiting() {
   clearInterval(waiting);

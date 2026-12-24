@@ -28,7 +28,7 @@ You need a Mac, Windows or Linux computer, a Chromium browser (Chrome, Edge, Bra
 
 2. **Add the extension.** Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder inside `scrying-pool`. Then reload the dominion.games tab.
 
-3. **Play.** When a game ends, press the extension's button: it shows how the game went and opens the full review.
+3. **Play.** When a game ends, press the extension's button to see how the game went, and click the game for the full review.
 
 ## What you get
 

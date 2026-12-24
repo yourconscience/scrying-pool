@@ -54,7 +54,7 @@ For an unattended run (overnight):
 
 ## Older games on a Mac
 
-On the Games page, **Missing a game?** loads your 25 latest rated games that aren't saved, and any others by number. It runs `scry games`, which drives the dominion.games tab as described below. On Windows and Linux, use the script above.
+On the Games page, **Missing a game?** loads your 25 latest rated games that aren't saved, and any others by number. It runs `scry games`, which drives the dominion.games tab as described below. On Windows and Linux, use the script above and set `scryCapture.server = "http://127.0.0.1:8765"` before `run`: each game then goes straight to the app, without steps 3 and 4.
 
 ## Every day on a Mac
 

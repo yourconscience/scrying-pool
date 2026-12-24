@@ -13,7 +13,10 @@ pack() { # GOOS GOARCH ARCHIVE
   CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags="-s -w" -o "$tmp/scrying-pool/" ./scry
   cp -R extension LICENSE "$tmp/scrying-pool/"
   case $3 in
-    *.zip) (cd "$tmp" && zip -qr out.zip scrying-pool) && mv "$tmp/out.zip" "dist/$3" ;;
+    *.zip)
+      (cd "$tmp"; zip -qr out.zip scrying-pool)
+      mv "$tmp/out.zip" "dist/$3"
+      ;;
     *) tar -czf "dist/$3" -C "$tmp" scrying-pool ;;
   esac
   rm -r "$tmp"

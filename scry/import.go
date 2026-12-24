@@ -348,7 +348,12 @@ func saveClient(b []byte) (client *cartographer.Client, path string, err error) 
 		return nil, "", err
 	}
 	path = filepath.Join(dir, "webclient-"+client.Version+".json")
-	return client, path, os.WriteFile(path, b, 0o644)
+	// a half-written file under the final name would pass for this version's tables
+	if err := os.WriteFile(path+".tmp", b, 0o644); err != nil {
+		os.Remove(path + ".tmp")
+		return nil, "", err
+	}
+	return client, path, os.Rename(path+".tmp", path)
 }
 
 // checkGames runs the cartographer check on saved logs: each <id>.log with its

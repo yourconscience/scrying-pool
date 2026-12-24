@@ -438,6 +438,7 @@ async function load() {
     games = history = d.games || [];
   }
   games = [...games].sort((a, b) => b.id.length - a.id.length || (a.id < b.id ? 1 : -1));
+  if (games.length) $("start").hidden = true; // the first one can come from a load
   byID.clear();
   for (const g of games) byID.set(g.id, g);
   $("names").replaceChildren(...[...new Set([...games.map((g) => g.opponent), ...games.flatMap((g) => g.kingdom || [])])].sort((a, b) => a.localeCompare(b)).map((n) => { const o = el("option"); o.value = n; return o; }));

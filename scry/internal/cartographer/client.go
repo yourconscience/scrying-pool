@@ -124,7 +124,7 @@ func DefaultClientPath() string {
 
 // versionOf reads the version in a file name as numbers, so 2.10.0 comes after 2.9.1.
 func versionOf(path string) (v []int) {
-	for _, n := range strings.Split(reVersion.FindString(filepath.Base(path)), ".") {
+	for _, n := range strings.Split(strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "webclient-"), ".json"), ".") {
 		i, _ := strconv.Atoi(n)
 		v = append(v, i)
 	}
