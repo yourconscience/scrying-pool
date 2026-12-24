@@ -55,7 +55,7 @@ Rules that were measured and dropped:
 | Opening buys against your own record | The commonest pair of buys appears in 4 games. Nothing to compare with. |
 | Kingdom cards the opponent built 3 or more of and you never took | The sign is wrong: games where the opponent did won 60% of 43 for you, against 52% of 95 when you built the unmatched ones. It misleads. |
 | Cards owned after turn 10 against the opponent | Flat: 49% of 35 when 6 or more behind, 47% of 55 when 6 or more ahead. |
-| First Gold and first Province | Not a rule on their own, as the accepted position-analysis design shows (not yet on main). The Province split line carries the first Province's turn only on boards with little other VP. |
+| First Gold and first Province | Not a rule on their own. The Province split line carries the first Province's turn only on boards with little other VP. |
 | $ per turn against your own usual | 58% of 157 above, 45% of 216 below: the same-game comparison separates better (69% and 32%), and the usual stays as context in the text when 20 or more games are in the window. |
 
 Read the win rates as how often a point matched the result, not as a cause. A game you won can show a "went badly" point: 29% of the games with fewer Action cards than the opponent were still won, and the report keeps them because the fact is true.
@@ -74,7 +74,7 @@ Game ids: `--ids` on the command line, the game numbers box on the page. The box
 
 - Advice on what to buy. The points say what happened.
 - `scry match OPPONENT`, still in the [match report](match-report.md) build order.
-- VP per turn over the last turns, who controls the ending, a kingdom read and a win chance by turn: the accepted position-analysis design, not built.
+- VP per turn over the last turns, who controls the ending, a kingdom read and a win chance by turn.
 - Matches with more than two players.
 
 ## Known gaps
