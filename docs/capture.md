@@ -36,8 +36,7 @@ The capture clicks only the client's own buttons (My Table, Load Old Game, Load 
 1. Paste `scry/web/capture.js` into the console of your dominion.games tab while logged in.
 2. Queue games:
    - `scryCapture.run(ids)` captures games by number, dropping AFK games (a player with fewer than 3 turns);
-   - `scryCapture.run(ids, { mode: "kingdom" })` only reads the kingdoms of games saved earlier;
-   - `scryCapture.harvest({ minLevel: 50, skip })` visits profiles, starting from your own and following opponents above `minLevel`. It queues their rated two-player games where a player is above `minLevel`, except the numbers in `skip`. Each game keeps the profile's date, scores and levels.
+   - `scryCapture.run(ids, { mode: "kingdom" })` only reads the kingdoms of games saved earlier.
 
    `run` adds to a running queue, and a game that fails is tried once more after the rest. `scryCapture.status()` shows progress.
 3. Run `scryCapture.exportNext(25)`, press Cmd+C in the page, then `pbpaste > batch.jsonl`.

@@ -23,8 +23,6 @@
 // Use: paste into the console (or a javascript_tool call) on dominion.games while logged in, then
 //   scryCapture.run(["184518886", ...])             // full capture; progress: scryCapture.status()
 //   scryCapture.run(ids, { mode: "kingdom" })       // only the kingdom, for games saved before it was read
-//   scryCapture.harvest({ minLevel: 50, skip })     // rated games of strong players, from their profiles
-//   scryCapture.ownProfile()                        // your name and your profile's latest games
 //   scryCapture.exportNext(25)                      // then press Cmd+C in the page; `pbpaste | scry import`
 (() => {
   if (window.scryCapture && window.scryCapture.running) return "a capture is running; call scryCapture.stop() first";
@@ -534,22 +532,6 @@
       await this.sleep(1500);
       return theirs();
     },
-    // Opens the Profile tab, which shows your own profile first, and returns your
-    // name (the one player in all its games) and the games.
-    async ownProfile() {
-      this.watchProfiles();
-      const mark = (this.seen || []).length;
-      const t = this.tab("Profile");
-      if (!t) throw new Error("no Profile tab (leave the table first)");
-      t.click();
-      await this.waitFor(() => (this.seen || []).length > mark, 15000, "your profile's games");
-      await this.sleep(1500);
-      const games = this.seen.slice(mark);
-      const names = games.map((r) => new Set((r.players || []).map((p) => p.name)));
-      const me = [...names[0]].find((n) => names.every((s) => s.has(n)));
-      if (!me) throw new Error("can't tell whose profile this is");
-      return { me, games };
-    },
     // Keeps what a profile lists about a game as its meta: when it was played,
     // whether it was rated, both players' levels and scores, who won (both names after
     // a tie) and who resigned, and a row like DomBot's.
@@ -615,40 +597,6 @@
       const summary = pick((this.summaries || []).slice(ms).pop(), ["wins", "losses", "ties", "currentRank", "currentLevel", "bestWinStreak", "bestLossStreak", "currentSkill", "currentDeviation"]);
       const h = (this.headToHeads || []).slice(mh).pop();
       return { player: who.name, id: who.id, me: me.name, summary, headToHead: h && { wins: h.wins, losses: h.losses, ties: h.ties, expected: h.expectedScore }, games };
-    },
-    // Visits the profiles of strong players and queues their rated two-player games
-    // where a player's level is above minLevel. It starts from your own profile's
-    // opponents (or seeds) and follows strong opponents from there.
-    async harvest({ seeds = [], minLevel = 50, maxProfiles = 30, me, skip = [], start = true } = {}) {
-      if (this.running) return "a run is going; the profile pages would interrupt it. Stop it first";
-      await this.load();
-      if (!me) me = (await this.ownProfile()).me;
-      const saved = new Set(skip.map(String)); // games already saved elsewhere
-      try { await this.leave(); } catch (e) { /* not at a table */ }
-      const level = {}, visited = new Set(), found = [];
-      const todo = [me, ...seeds];
-      while (todo.length && visited.size < maxProfiles) {
-        todo.sort((a, b) => (level[b] || 0) - (level[a] || 0));
-        const name = todo.shift();
-        if (visited.has(name)) continue;
-        visited.add(name);
-        let rs;
-        try { rs = await this.profile(name); } catch (e) { this.lastError = String(e.message || e); continue; }
-        for (const r of rs) {
-          const names = (r.players || []).map((p) => p.name);
-          if (names.length !== 2) continue;
-          const owner = names.find((n) => n.toLowerCase() === name.toLowerCase()) || name;
-          const other = names.find((n) => n !== owner) || names[1];
-          level[owner] = r.myLevel; level[other] = r.opponentLevel;
-          if (r.opponentLevel > minLevel && !visited.has(other) && !todo.includes(other)) todo.push(other);
-          const id = String(r.gameId);
-          if (!r.rated || Math.max(r.myLevel, r.opponentLevel) <= minLevel || this.meta[id] || saved.has(id)) continue;
-          found.push(this.noteGame(r, owner));
-        }
-      }
-      await this.saveState();
-      this.lastHarvest = { profiles: visited.size, found: found.length, strongSeen: Object.values(level).filter((l) => l > minLevel).length };
-      return start ? this.run(found) : this.lastHarvest;
     },
   };
   window.scryCapture = C;
