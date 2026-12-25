@@ -12,7 +12,7 @@
 
 You need a Mac, Windows or Linux computer, a Chromium browser (Chrome, Edge, Brave, Aside) and dominion.games set to English.
 
-1. **Get the program and open it.** It opens http://127.0.0.1:8765 in your browser. Keep it running while you play.
+1. **Get the program and open it.** It opens http://127.0.0.1:18765 in your browser. Keep it running while you play.
 
    On a Mac or Linux, in a terminal:
 

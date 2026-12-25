@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,7 +23,7 @@ import (
 
 const usageText = `usage:
   scry                                             start the app and open it in the browser
-  scry web [-addr 127.0.0.1:8765] [-host NAME]     the app alone (-host: another name it answers to)
+  scry web [-addr 127.0.0.1:18765] [-host NAME]     the app alone (-host: another name it answers to)
   scry format [-dombot FILE] CHAT_FILE             match chat (+ DomBot's pasted "!match" reply) -> Markdown
   scry cards sync [-kinds kingdom,landscape]       download card art from the Dominion Strategy wiki
   scry import [-dir DIR] [-min-turns 3] [FILE]     save games exported by the capture script and check each one
@@ -38,10 +39,13 @@ Run "scry <command> -h" for flags. docs/internals.md lists the commands for deve
 
 func main() {
 	if len(os.Args) < 2 { // opened with a double click, say
-		go openPage("http://127.0.0.1:8765")
-		err := serve("127.0.0.1:8765")
-		time.Sleep(time.Second) // when it runs already, its page still opens
-		fail(err)
+		opened := make(chan bool)
+		go func() { opened <- openApp("http://127.0.0.1:18765") }()
+		err := serve("127.0.0.1:18765")
+		if <-opened { // it runs already
+			return
+		}
+		fail(fmt.Errorf("another program uses scry's port: %w", err))
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -49,7 +53,7 @@ func main() {
 	var err error
 	switch cmd {
 	case "web":
-		addr := fs.String("addr", "127.0.0.1:8765", "listen address (keep it on localhost)")
+		addr := fs.String("addr", "127.0.0.1:18765", "listen address (keep it on localhost)")
 		fs.StringVar(&allowedHost, "host", "", "another host name the app answers to, for a private proxy such as Tailscale Serve")
 		fs.Parse(args)
 		err = serve(*addr)
@@ -366,9 +370,24 @@ func emit(path, text string) error {
 	return nil
 }
 
+// openApp opens the app in the default browser once it answers at url, and says
+// whether it did: another program can have the port.
+func openApp(url string) bool {
+	for range 20 {
+		if r, err := http.Get(url + "/api/client"); err == nil {
+			r.Body.Close()
+			if r.StatusCode == http.StatusOK {
+				openPage(url)
+				return true
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false
+}
+
 // openPage opens an address in the default browser.
 func openPage(url string) {
-	time.Sleep(300 * time.Millisecond) // the server starts meanwhile
 	switch runtime.GOOS {
 	case "darwin":
 		exec.Command("open", url).Run()

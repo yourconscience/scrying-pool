@@ -117,8 +117,6 @@
   body.reading .g-list, body.reading .site-foot { display: none; }
   .ins button.back { display: inline-flex; align-items: center; }
   .g-find input, .g-find select { font-size: 16px; }
-  body.insights .top { gap: 0 16px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
-  .top a { min-height: 44px; display: inline-flex; align-items: center; }
-  .top .brand, .top a[href="analyze.html"], body.reading .top { display: none; }
+  body.reading .top { display: none; }
   .g-main { padding-top: 0; }
 }

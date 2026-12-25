@@ -1,7 +1,7 @@
 // The toolbar button: your last game, the other games of that day, and the way to
 // their reviews in the app. While a game is on it shows no reviews: dominion.games
 // and the League allow no outside help during a game.
-const APP = "http://127.0.0.1:8765";
+const APP = "http://127.0.0.1:18765";
 const main = document.getElementById("main");
 const WORD = { 1: ["W", "win", "Won"], 0.5: ["T", "tie", "Tied"], 0: ["L", "loss", "Lost"] };
 
