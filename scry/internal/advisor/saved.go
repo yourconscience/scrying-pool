@@ -1,9 +1,12 @@
 package advisor
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -139,31 +142,91 @@ func loadFiles(client *cartographer.Client, files []string) ([]*Saved, error) {
 	return out, nil
 }
 
-// Corpus loads the saved games in dir, measures the cards over all of them and
-// computes every player's features in every game. Account is the account that
-// loaded most of the games: usually whoever collected them.
-func Corpus(client *cartographer.Client, dir string) (account string, profiles map[string]*Profile, features []*Features, err error) {
-	saved, err := Load(client, dir)
-	if err != nil {
-		return "", nil, nil, err
+// Digest is what the corpus keeps of one saved game. A game's log takes long to
+// read and never changes the other games' digests.
+type Digest struct {
+	Stamp    string            `json:"stamp"`             // the files it was made from
+	Account  string            `json:"account,omitempty"` // who loaded the game; empty when its files can't be read
+	Features []*Features       `json:"features,omitempty"`
+	Plays    map[string]*Plays `json:"plays,omitempty"`
+}
+
+// Digests reads the saved games in dir by id. It takes from have the games
+// whose files are the same, and says whether anything differs from have.
+func Digests(client *cartographer.Client, dir string, have map[string]*Digest) (out map[string]*Digest, changed bool, err error) {
+	files, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, false, err
 	}
+	stamps := map[string]string{}
+	for _, f := range files { // sorted by name: a game's .log comes before its .score.txt
+		id, isLog := strings.CutSuffix(f.Name(), ".log")
+		if !isLog {
+			id = strings.TrimSuffix(f.Name(), ".score.txt")
+		}
+		if !isLog && stamps[id] == "" || strings.HasSuffix(id, ".bot") {
+			continue
+		}
+		if st, err := f.Info(); err == nil {
+			stamps[id] += fmt.Sprintf("%d/%d ", st.ModTime().UnixMilli(), st.Size())
+		}
+	}
+	out = map[string]*Digest{}
+	for id, stamp := range stamps {
+		if d := have[id]; d != nil && d.Stamp == stamp {
+			out[id] = d
+			continue
+		}
+		changed = true
+		d := &Digest{Stamp: stamp}
+		out[id] = d
+		saved, err := LoadGames(client, dir, []string{id})
+		if err != nil {
+			return nil, false, err
+		}
+		if len(saved) == 1 {
+			d.Account, d.Features, d.Plays = saved[0].Account, GameFeatures(client, saved[0]), playsOf(saved[0].Game)
+		}
+	}
+	return out, changed || len(out) != len(have), nil
+}
+
+// CorpusOf measures the cards over all the games and completes every player's
+// features in every game. Account is the account that loaded most of the games:
+// usually whoever collected them.
+func CorpusOf(client *cartographer.Client, games map[string]*Digest) (account string, profiles map[string]*Profile, features []*Features) {
+	ids := slices.Sorted(maps.Keys(games))
 	n := map[string]int{}
-	for _, s := range saved {
-		n[s.Account]++
+	var plays []map[string]*Plays
+	for _, id := range ids {
+		if a := games[id].Account; a != "" {
+			n[a]++
+		}
+		plays = append(plays, games[id].Plays)
 	}
-	for a, k := range n {
-		if k > n[account] {
+	for _, a := range slices.Sorted(maps.Keys(n)) {
+		if n[a] > n[account] {
 			account = a
 		}
 	}
-	games := make([]*cartographer.Game, len(saved))
-	for i, s := range saved {
-		games[i] = s.Game
+	profiles = profilesOf(plays)
+	for _, id := range ids {
+		for _, f := range games[id].Features {
+			g := *f
+			g.SetRoles(client, profiles)
+			features = append(features, &g)
+		}
 	}
-	profiles = Profiles(games)
-	for _, s := range saved {
-		features = append(features, GameFeatures(client, s, profiles)...)
+	return account, profiles, features
+}
+
+// Corpus is CorpusOf all the saved games in dir.
+func Corpus(client *cartographer.Client, dir string) (account string, profiles map[string]*Profile, features []*Features, err error) {
+	games, _, err := Digests(client, dir, nil)
+	if err != nil {
+		return "", nil, nil, err
 	}
+	account, profiles, features = CorpusOf(client, games)
 	return account, profiles, features, nil
 }
 

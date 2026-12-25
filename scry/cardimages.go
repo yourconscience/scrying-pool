@@ -1,12 +1,11 @@
-//go:build !js
+//go:build !js || engine
 
 package main
 
 import (
 	_ "embed"
-	"os"
+	"net/url"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -23,30 +22,9 @@ import (
 //go:embed cards/images.txt
 var imageList string
 
-// cardImageDir is where the downloaded card images are kept.
-func cardImageDir() string {
-	if d := os.Getenv("SCRY_CARD_IMAGES"); d != "" {
-		return d
-	}
-	base, err := os.UserCacheDir()
-	if err != nil {
-		base = os.TempDir()
-	}
-	return filepath.Join(base, "scrying-pool", "card-images")
-}
-
-// cardImagePath returns the local file of a card's image, downloading it first if needed.
-func cardImagePath(name string) (string, error) {
-	rel, ok := cardImage(name)
-	if !ok {
-		return "", errNoArt
-	}
-	p := filepath.Join(cardImageDir(), filepath.FromSlash(rel))
-	if exists(p) {
-		return p, nil
-	}
-	return p, download(kingdomCreatorImages+rel, p)
-}
+// kingdomCreatorImages is where the files in cards/images.txt are, pinned to the
+// commit of the list.
+const kingdomCreatorImages = "https://raw.githubusercontent.com/blakevanlan/KingdomCreator/d9a802db2e41d52786eaa02097279cbf1b64c778/docs/img/cards/"
 
 var reNotAlnum = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -128,3 +106,6 @@ func indexCardImages(files []string) map[string]string {
 	}
 	return out
 }
+
+// cardImageLink is where the pages find a card's image.
+func cardImageLink(name string) string { return "/card-image/" + url.PathEscape(name) }

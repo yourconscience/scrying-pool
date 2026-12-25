@@ -1,14 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Scrying Pool",
-  "version": "0.3.1",
-  "description": "Saves every dominion.games game you finish to Scrying Pool on this computer and opens its review.",
-  "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:18765/*"],
+  "version": "0.1.0",
+  "description": "Reviews of your finished Dominion Online games: how the lead moved, what stood out and your record with every card.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://dominion.games/*"],
+  "optional_host_permissions": ["http://127.0.0.1:18765/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
-    { "matches": ["https://dominion.games/*"], "js": ["page.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://dominion.games/*"], "js": ["capture.js", "page.js"], "world": "MAIN", "run_at": "document_idle" },
     { "matches": ["https://dominion.games/*"], "js": ["relay.js"], "run_at": "document_idle" }
   ],
-  "action": { "default_popup": "popup.html", "default_title": "Scrying Pool" }
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+  "action": { "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }, "default_popup": "popup.html", "default_title": "Scrying Pool" }
 }

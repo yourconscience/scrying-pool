@@ -1,6 +1,6 @@
-//go:build js && wasm
+//go:build js && !engine
 
-// Browser build: exposes the formatter to the static site .
+// Browser build: exposes the formatter to the static site.
 package main
 
 import (

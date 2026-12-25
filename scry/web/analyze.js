@@ -1,6 +1,6 @@
-// Analysis page: one saved game, turn by turn, from scry web's /api/games. On
-// a Mac, a game that isn't saved yet can be loaded in the dominion.games tab
-// (/api/report/load, as the Games page does).
+// Analysis page: one saved game, turn by turn, from /api/games. A game that isn't
+// saved yet can be loaded in the dominion.games tab (/api/report/load, as the Games
+// page does).
 "use strict";
 
 const $ = (id) => document.getElementById(id);

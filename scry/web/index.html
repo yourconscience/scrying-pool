@@ -31,8 +31,8 @@
 <section class="ins g-start" id="start" hidden>
   <h1>No games yet</h1>
   <ol>
-    <li id="start-ext">Add the <a href="https://github.com/yourconscience/scrying-pool#start">browser extension</a>, then open or reload <a href="https://dominion.games" target="_blank" rel="noopener">dominion.games</a>.</li>
-    <li>Finish a game. Its review shows up here.</li>
+    <li id="start-ext">Open or reload <a href="https://dominion.games" target="_blank" rel="noopener">dominion.games</a> with the <a href="https://github.com/yourconscience/scrying-pool#start">Scrying Pool extension</a> on, and log in.</li>
+    <li>Finish a game: its review shows up here. Or load the latest you've played, below.</li>
   </ol>
 </section>
 <main class="ins g-main">
@@ -54,6 +54,13 @@
       <textarea id="ids" rows="2" autocomplete="off" spellcheck="false" placeholder="Unrated game numbers" aria-label="Unrated game numbers or DomBot's !match reply"></textarea>
       <p class="hint" id="load-note">It takes over the dominion.games tab on your computer for about 20 seconds a game, so not during a match.</p>
       <button type="button" id="load">Load missed games</button>
+    </details>
+    <details class="g-new" id="keep" hidden>
+      <summary>Move or back up your games</summary>
+      <p class="hint" id="keep-note">All your games go into one file. Add it to Scrying Pool in another browser, or to this one again.</p>
+      <p><a id="backup" href="/api/backup" download="scrying-pool-games.json">Save to a file</a></p>
+      <label class="file">Add games from a file <input type="file" id="restore" accept=".json"></label>
+      <label id="to-app" hidden><input type="checkbox"> Also send new games to scry on this computer</label>
     </details>
     <p id="error" role="alert" hidden></p>
     <div id="days"></div>

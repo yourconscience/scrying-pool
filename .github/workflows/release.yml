@@ -1,5 +1,5 @@
-# Publishes a release for each version tag (v0.1.0): the program for Mac, Windows and
-# Linux with the browser extension (tools/release.sh).
+# Publishes a release for each version tag (v0.1.0): the browser extension
+# (tools/buildextension). The tag has to match the manifest's version.
 name: Release
 
 on:
@@ -17,8 +17,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: test "$GITHUB_REF_NAME" = "v$(jq -r .version extension/manifest.json)"
       - run: go test ./...
-      - run: tools/release.sh
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Scrying Pool $GITHUB_REF_NAME" --notes "To start, see https://github.com/$GITHUB_REPOSITORY#start"
+      - run: go run ./tools/buildextension
+      - run: gh release create "$GITHUB_REF_NAME" dist/scrying-pool.zip --verify-tag --title "Scrying Pool $GITHUB_REF_NAME" --notes "To start, see https://github.com/$GITHUB_REPOSITORY#start"
         env:
           GH_TOKEN: ${{ github.token }}

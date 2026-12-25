@@ -378,6 +378,48 @@
       await this.recover();
       return null;
     },
+    // What scry asks of the tab (scry/tab.go). state: whether you're logged in, in a
+    // game or at a table.
+    state() { return { in: this.loggedIn(), game: !!document.querySelector(".log-scroll-container"), table: !!this.byText("Leave Table") }; },
+    // Goes back to the lobby; says what stops it, or "".
+    async ready() {
+      if (this.running) return "running";
+      const s = await this.toLobby();
+      return s || (this.state().game || this.state().table ? "stuck" : "");
+    },
+    myName() { return angular.element(document.body).injector().get("meta").model.me.name; },
+    // Your latest two-player games: the server lists at most 100. Each one's profile
+    // line becomes its meta.
+    async latest() {
+      const inj = angular.element(document.body).injector(), me = inj.get("meta").model.me;
+      await this.load();
+      this.watchProfiles();
+      const mark = (this.seen || []).length;
+      inj.get("serverMessenger").requestPlayerResults(me.id, RatingTypes.RATINGS_2P, 100);
+      await this.waitFor(() => (this.seen || []).length > mark, 20000, "your latest games");
+      for (let n = -1; n !== this.seen.length; ) { n = this.seen.length; await this.sleep(1000); }
+      const rows = this.seen.slice(mark).filter((r) => (r.players || []).length === 2);
+      const ids = rows.map((r) => this.noteGame(r, me.name));
+      await this.saveState();
+      return { me: me.name, ids, profiles: Object.fromEntries(ids.map((id) => [id, this.meta[id]])), players: Object.fromEntries(rows.map((r) => [String(r.gameId), r.players.map((p) => p.name)])) };
+    },
+    async noteRows(rows) {
+      for (const [id, row] of Object.entries(rows)) this.meta[id] = Object.assign(this.meta[id] || {}, { row });
+      await this.saveState();
+    },
+    // The run, and which of these results it has finished.
+    poll(keys) { return Object.assign(this.status(), { fresh: keys.filter((k) => (this.results[k] || {}).status === "ok") }); },
+    records(keys) { return keys.map((k) => this.results[k].record); },
+    // The keys by what became of them, those that failed with the reason.
+    outcome(keys) {
+      const by = {};
+      for (const k of keys) {
+        const r = this.results[k] || { status: "not tried" };
+        (by[r.status] = by[r.status] || []).push(r.status !== "ok" && r.error ? `${k} (${r.error})` : k);
+      }
+      return by;
+    },
+
     // Rejects when p takes longer than ms; the abandoned work stops at its next wait.
     limit(p, ms) {
       let timer;

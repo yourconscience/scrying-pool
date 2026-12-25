@@ -49,84 +49,117 @@ func count(cs []cartographer.CardN) int {
 	return n
 }
 
-// Profiles measures every card played in the games.
-func Profiles(games []*cartographer.Game) map[string]*Profile {
-	type sums struct{ plays, actions, buys, cards, coins, trashes, curses int }
-	acc := map[string]*sums{}
-	for _, g := range games {
-		ev := g.Events
-		for i, e := range ev {
-			if !playT[e.Template] {
-				continue
+// Plays is what one card did in one game or more, in totals.
+type Plays struct{ Plays, Actions, Buys, Cards, Coins, Trashes, Curses int }
+
+func (s *Plays) add(o *Plays) {
+	s.Plays += o.Plays
+	s.Actions += o.Actions
+	s.Buys += o.Buys
+	s.Cards += o.Cards
+	s.Coins += o.Coins
+	s.Trashes += o.Trashes
+	s.Curses += o.Curses
+}
+
+// playsOf totals what every card did in a game.
+func playsOf(g *cartographer.Game) map[string]*Plays {
+	acc := map[string]*Plays{}
+	ev := g.Events
+	for i, e := range ev {
+		if !playT[e.Template] {
+			continue
+		}
+		cs := e.Args[1].Cards
+		if len(cs) != 1 || cs[0].Card == nil {
+			continue // "plays 3 Coppers and a Silver" can't be split per card
+		}
+		s := acc[cs[0].Card.Name]
+		if s == nil {
+			s = &Plays{}
+			acc[cs[0].Card.Name] = s
+		}
+		if e.Template == "PLAY_TREASURES_FOR" { // a Treasure's own +$ is on its line
+			s.Coins += number(e.Args[2])
+		}
+		// x belongs to the play when the play is the nearest line above x with
+		// a lower level: levels can skip, as in "plays a Coven. (Royal Galley)"
+		// at 0 with its effects at 2
+		var direct []cartographer.Event
+		var open []int // levels of the lines between the play and x
+		for _, x := range ev[i+1:] {
+			if x.Level <= e.Level || x.Template == "NEW_TURN" {
+				break
 			}
-			cs := e.Args[1].Cards
-			if len(cs) != 1 || cs[0].Card == nil {
-				continue // "plays 3 Coppers and a Silver" can't be split per card
+			for len(open) > 0 && open[len(open)-1] >= x.Level {
+				open = open[:len(open)-1]
 			}
-			s := acc[cs[0].Card.Name]
-			if s == nil {
-				s = &sums{}
-				acc[cs[0].Card.Name] = s
+			if len(open) == 0 {
+				direct = append(direct, x)
 			}
-			if e.Template == "PLAY_TREASURES_FOR" { // a Treasure's own +$ is on its line
-				s.coins += number(e.Args[2])
-			}
-			// x belongs to the play when the play is the nearest line above x with
-			// a lower level: levels can skip, as in "plays a Coven. (Royal Galley)"
-			// at 0 with its effects at 2
-			var direct []cartographer.Event
-			var open []int // levels of the lines between the play and x
-			for _, x := range ev[i+1:] {
-				if x.Level <= e.Level || x.Template == "NEW_TURN" {
-					break
-				}
-				for len(open) > 0 && open[len(open)-1] >= x.Level {
-					open = open[:len(open)-1]
-				}
-				if len(open) == 0 {
-					direct = append(direct, x)
-				}
-				open = append(open, x.Level)
-			}
-			// a card played twice without a second "plays" line (Royal Galley,
-			// some Throne effects) repeats its effects: count each repeat as a play
-			times := 1
-			if len(direct) > 0 {
-				times = 0
-				for _, x := range direct {
-					if x.Template == direct[0].Template {
-						times++
-					}
-				}
-			}
-			s.plays += cs[0].N * times
+			open = append(open, x.Level)
+		}
+		// a card played twice without a second "plays" line (Royal Galley,
+		// some Throne effects) repeats its effects: count each repeat as a play
+		times := 1
+		if len(direct) > 0 {
+			times = 0
 			for _, x := range direct {
-				switch {
-				case actionT[x.Template] && x.Player == e.Player:
-					s.actions += number(x.Args[1])
-				case buyT[x.Template] && x.Player == e.Player:
-					s.buys += number(x.Args[1])
-				case coinT[x.Template] && x.Player == e.Player:
-					s.coins += number(x.Args[1])
-				case drawT[x.Template] && x.Player == e.Player:
-					s.cards += count(x.Args[1].Cards)
-				case trashT[x.Template] && x.Player == e.Player:
-					s.trashes += count(x.Args[1].Cards)
-				case gainT[x.Template] && x.Player != e.Player:
-					for _, c := range x.Args[1].Cards {
-						if c.Card != nil && c.Card.Name == "Curse" {
-							s.curses += c.N
-						}
+				if x.Template == direct[0].Template {
+					times++
+				}
+			}
+		}
+		s.Plays += cs[0].N * times
+		for _, x := range direct {
+			switch {
+			case actionT[x.Template] && x.Player == e.Player:
+				s.Actions += number(x.Args[1])
+			case buyT[x.Template] && x.Player == e.Player:
+				s.Buys += number(x.Args[1])
+			case coinT[x.Template] && x.Player == e.Player:
+				s.Coins += number(x.Args[1])
+			case drawT[x.Template] && x.Player == e.Player:
+				s.Cards += count(x.Args[1].Cards)
+			case trashT[x.Template] && x.Player == e.Player:
+				s.Trashes += count(x.Args[1].Cards)
+			case gainT[x.Template] && x.Player != e.Player:
+				for _, c := range x.Args[1].Cards {
+					if c.Card != nil && c.Card.Name == "Curse" {
+						s.Curses += c.N
 					}
 				}
 			}
 		}
 	}
+	return acc
+}
+
+// Profiles measures every card played in the games.
+func Profiles(games []*cartographer.Game) map[string]*Profile {
+	all := make([]map[string]*Plays, len(games))
+	for i, g := range games {
+		all[i] = playsOf(g)
+	}
+	return profilesOf(all)
+}
+
+// profilesOf averages the games' totals.
+func profilesOf(games []map[string]*Plays) map[string]*Profile {
+	acc := map[string]*Plays{}
+	for _, g := range games {
+		for name, s := range g {
+			if acc[name] == nil {
+				acc[name] = &Plays{}
+			}
+			acc[name].add(s)
+		}
+	}
 	out := map[string]*Profile{}
 	for name, s := range acc {
-		p := float64(s.plays)
-		out[name] = &Profile{Card: name, Plays: s.plays, Actions: float64(s.actions) / p, Buys: float64(s.buys) / p,
-			Cards: float64(s.cards) / p, Coins: float64(s.coins) / p, Trashes: float64(s.trashes) / p, Curses: float64(s.curses) / p}
+		p := float64(s.Plays)
+		out[name] = &Profile{Card: name, Plays: s.Plays, Actions: float64(s.Actions) / p, Buys: float64(s.Buys) / p,
+			Cards: float64(s.Cards) / p, Coins: float64(s.Coins) / p, Trashes: float64(s.Trashes) / p, Curses: float64(s.Curses) / p}
 	}
 	return out
 }

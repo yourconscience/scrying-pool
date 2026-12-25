@@ -47,8 +47,9 @@ type Features struct {
 	Coins         []int    `json:"coins"`            // Me's $ on each of their turns
 }
 
-// GameFeatures computes a saved two-player game's features for both players.
-func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Profile) []*Features {
+// GameFeatures computes a saved two-player game's features for both players,
+// but for the kingdom's roles, which take every game (SetRoles).
+func GameFeatures(client *cartographer.Client, s *Saved) []*Features {
 	g := s.Game
 	if len(g.Players) != 2 {
 		return nil
@@ -62,16 +63,6 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 	if s.Resigned != "" { // the Supply can look finished when a player resigns
 		end = "resign"
 	}
-	roles := map[string]bool{}
-	for _, card := range s.Kingdom {
-		var types []string
-		if c := client.Cards[card]; c != nil {
-			types = c.Types
-		}
-		for _, r := range CardRoles(card, profiles, types) {
-			roles[r] = true
-		}
-	}
 	kingdomPile := map[string]string{} // pile -> kingdom card
 	for _, card := range s.Kingdom {
 		kingdomPile[client.PileOf(card)] = card
@@ -84,7 +75,7 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 		opp := g.Players[1-k]
 		f := &Features{ID: s.ID, Date: date, Me: me, Opponent: opp, Played: played, MyLevel: levels[me], OppLevel: levels[opp],
 			Kingdom: s.Kingdom, Landscapes: s.Landscapes,
-			Roles: roles, Took: map[string]bool{}, Ending: end, Resigned: s.Resigned, MyVP: vp[me].Total(), OppVP: vp[opp].Total()}
+			Took: map[string]bool{}, Ending: end, Resigned: s.Resigned, MyVP: vp[me].Total(), OppVP: vp[opp].Total()}
 		if len(s.Original) > 0 {
 			f.First = s.Original[0] == me // seat 1 is the first original player's
 		}
@@ -147,6 +138,20 @@ func GameFeatures(client *cartographer.Client, s *Saved, profiles map[string]*Pr
 		out = append(out, f)
 	}
 	return out
+}
+
+// SetRoles fills in the roles the game's kingdom has a card for.
+func (f *Features) SetRoles(client *cartographer.Client, profiles map[string]*Profile) {
+	f.Roles = map[string]bool{}
+	for _, card := range f.Kingdom {
+		var types []string
+		if c := client.Cards[card]; c != nil {
+			types = c.Types
+		}
+		for _, r := range CardRoles(card, profiles, types) {
+			f.Roles[r] = true
+		}
+	}
 }
 
 // ending classifies how a game ended, as markus did for logs that miss the last

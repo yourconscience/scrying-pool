@@ -1,4 +1,4 @@
-//go:build !js
+//go:build !js || engine
 
 package main
 
@@ -53,15 +53,18 @@ type gameProfile struct {
 
 // importGames saves exported games and checks each one against its score screen.
 func importGames(file, dir string, minTurns int) error {
-	var in io.Reader = os.Stdin
-	if file != "" && file != "-" {
-		f, err := os.Open(file)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		in = f
+	if file == "" || file == "-" {
+		return importFrom(os.Stdin, dir, minTurns)
 	}
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return importFrom(f, dir, minTurns)
+}
+
+func importFrom(in io.Reader, dir string, minTurns int) error {
 	dir, err := gamesDir(dir)
 	if err != nil {
 		return err
@@ -84,21 +87,21 @@ func importGames(file, dir string, minTurns int) error {
 		}
 		if g.Log == "" && len(g.Kingdom) > 0 { // only the kingdom, for a game saved before it was read
 			if err := addKingdom(dir, g.ID, g.Kingdom); err != nil {
-				fmt.Printf("SKIP  %s: %v\n", g.ID, err)
+				fmt.Fprintf(progress, "SKIP  %s: %v\n", g.ID, err)
 				continue
 			}
 			kingdoms++
-			fmt.Printf("KINGDOM %s\n", g.ID)
+			fmt.Fprintf(progress, "KINGDOM %s\n", g.ID)
 			continue
 		}
 		if g.Log == "" && g.Other != "" { // only the second seat, for a game saved from the first
 			named, err := addOther(client, dir, g.ID, g.Other)
 			if err != nil {
-				fmt.Printf("SKIP  %s: second seat: %v\n", g.ID, err)
+				fmt.Fprintf(progress, "SKIP  %s: second seat: %v\n", g.ID, err)
 				continue
 			}
 			others++
-			fmt.Printf("OTHER %s: %d lines now name their cards\n", g.ID, named)
+			fmt.Fprintf(progress, "OTHER %s: %d lines now name their cards\n", g.ID, named)
 			continue
 		}
 		r, saved, err := saveGame(client, dir, g, minTurns)
@@ -107,21 +110,21 @@ func importGames(file, dir string, minTurns int) error {
 		}
 		if !saved {
 			short++
-			fmt.Printf("SHORT %s: a player had %d turns, skipped (%s)\n", g.ID, r.MinTurns, g.Row)
+			fmt.Fprintf(progress, "SHORT %s: a player had %d turns, skipped (%s)\n", g.ID, r.MinTurns, g.Row)
 			continue
 		}
 		if r.OK() {
 			pass++
-			fmt.Printf("PASS  %s: %d lines, turns %v (%s)\n", g.ID, r.Lines, r.Turns, g.Row)
+			fmt.Fprintf(progress, "PASS  %s: %d lines, turns %v (%s)\n", g.ID, r.Lines, r.Turns, g.Row)
 		} else {
 			fail++
-			fmt.Printf("FAIL  %s: %s (%s)\n", g.ID, strings.Join(r.Problems, "; "), g.Row)
+			fmt.Fprintf(progress, "FAIL  %s: %s (%s)\n", g.ID, strings.Join(r.Problems, "; "), g.Row)
 		}
 	}
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	fmt.Printf("%d passed, %d failed, %d short games skipped, %d kingdoms added, %d second seats merged; files in %s\n", pass, fail, short, kingdoms, others, dir)
+	fmt.Fprintf(progress, "%d passed, %d failed, %d short games skipped, %d kingdoms added, %d second seats merged; files in %s\n", pass, fail, short, kingdoms, others, dir)
 	return nil
 }
 
@@ -250,7 +253,7 @@ func saveGame(client *cartographer.Client, dir string, g exportedGame, minTurns 
 	}
 	log := g.Log
 	if g.OtherError != "" {
-		fmt.Printf("NOTE  %s: not loaded from the second seat: %s\n", g.ID, g.OtherError)
+		fmt.Fprintf(progress, "NOTE  %s: not loaded from the second seat: %s\n", g.ID, g.OtherError)
 	}
 	if g.Other != "" {
 		merged, named, err := mergeSeats(g.Log, g.Other)
@@ -263,7 +266,7 @@ func saveGame(client *cartographer.Client, dir string, g exportedGame, minTurns 
 			}
 		}
 		if err != nil {
-			fmt.Printf("NOTE  %s: second seat not merged: %v\n", g.ID, err)
+			fmt.Fprintf(progress, "NOTE  %s: second seat not merged: %v\n", g.ID, err)
 		}
 	}
 	score += body
@@ -324,7 +327,7 @@ func gamesDir(dir string) (string, error) {
 func loadClient() (*cartographer.Client, error) {
 	cpath := cartographer.DefaultClientPath()
 	if cpath == "" {
-		return nil, errors.New("scry hasn't seen your dominion.games client yet: add the browser extension and open dominion.games")
+		return nil, errors.New("Scrying Pool hasn't seen your dominion.games client yet: open or reload dominion.games with the extension on")
 	}
 	return cartographer.LoadClient(cpath)
 }
@@ -444,12 +447,12 @@ func checkGames(args []string, priorPath string) error {
 			pass++
 		} else {
 			fail++
-			fmt.Printf("FAIL %s: %s\n", id, strings.Join(problems, "; "))
+			fmt.Fprintf(progress, "FAIL %s: %s\n", id, strings.Join(problems, "; "))
 		}
 	}
-	fmt.Printf("%d passed, %d failed, %d without a score screen (of %d logs)\n", pass, fail, noScore, len(logs))
+	fmt.Fprintf(progress, "%d passed, %d failed, %d without a score screen (of %d logs)\n", pass, fail, noScore, len(logs))
 	if scored > 0 {
-		fmt.Printf("final scores: %d of %d games match the known scores\n", scored-scoreFail, scored)
+		fmt.Fprintf(progress, "final scores: %d of %d games match the known scores\n", scored-scoreFail, scored)
 	}
 	return nil
 }

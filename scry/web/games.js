@@ -524,6 +524,27 @@ else {
     try { await getJSON("/api/report/load", { last: "25", ids: $("ids").value }); follow(); } catch (e) { $("load-note").textContent = e.message; }
   });
   follow();
+  $("keep").hidden = false;
+  $("restore").addEventListener("change", async () => {
+    const file = $("restore").files[0], say = (text) => { $("keep-note").textContent = text; };
+    if (!file) return;
+    try {
+      say("Adding the games…");
+      const res = await fetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: await file.text() }), d = await res.json();
+      if (!res.ok) throw new Error(d.error);
+      say(`Added ${d.added} games. Reading them takes about 30 seconds for 1,000 games.`);
+      await begin();
+      say(`Added ${d.added} games.`);
+    } catch (e) { say(e.message); }
+    $("restore").value = "";
+  });
+  // The extension can hand each new game to `scry web` too, for the pages on a phone.
+  const app = { origins: ["http://127.0.0.1:18765/*"] }, box = $("to-app").querySelector("input");
+  if (window.chrome && chrome.permissions) chrome.permissions.contains(app).then((on) => {
+    $("to-app").hidden = false;
+    box.checked = on;
+    box.addEventListener("change", async () => { box.checked = box.checked ? await chrome.permissions.request(app) : !(await chrome.permissions.remove(app)); });
+  });
 }
 
 let typing;

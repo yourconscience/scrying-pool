@@ -1,63 +1,63 @@
-// Scrying Pool extension: hands each finished game to the app on this computer
-// (scry web). A game the app didn't take waits here, in "queue", and goes out with
-// the next game, when the browser starts or when the button is pressed.
-const APP = "http://127.0.0.1:18765";
+// Scrying Pool extension, in the background: keeps each finished game until the engine
+// takes it (engine.js), counts the new ones on the button and gives the pages the cards'
+// pictures.
+importScripts("store.js");
 
 const badge = (n) => {
   chrome.action.setBadgeBackgroundColor({ color: "#8a6100" });
   chrome.action.setBadgeText({ text: n ? String(n) : "" });
 };
 
-// One change to the storage at a time, so two games can't overwrite each other.
+// One change to the storage at a time, so two games can't overwrite each other's count.
 let last = Promise.resolve();
 const inTurn = (f) => (last = last.then(f, f));
 
-// Gives the app the client's log templates and card tables, unless it has this version's.
-async function sendClient() {
-  const { client } = await chrome.storage.local.get("client");
-  if (!client) return;
-  const { versions } = await (await fetch(APP + "/api/client")).json();
-  if (!versions.includes(client.version)) await fetch(APP + "/api/client", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(client) });
-}
-
-// Sends the waiting games. A game the app refuses stays, with the reason.
-async function flush() {
-  await sendClient().catch(() => {}); // first: the app reads the games with it
-  const { queue = {}, unseen = 0 } = await chrome.storage.local.get(["queue", "unseen"]);
-  let sent = 0;
-  for (const id of Object.keys(queue)) {
-    let res;
-    try {
-      res = await fetch(APP + "/api/games", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(queue[id].record) });
-    } catch (e) {
-      break; // the app isn't running
-    }
-    if (res.ok) {
-      delete queue[id];
-      sent++;
-    } else {
-      queue[id].error = (await res.json().catch(() => ({}))).error || `the app answered ${res.status}`;
-    }
-  }
-  await chrome.storage.local.set({ queue, unseen: unseen + sent });
-  badge(unseen + sent);
-}
+const APP = "http://127.0.0.1:18765"; // scry web, if you allowed it: the Games page asks
+const allowed = () => chrome.permissions.contains({ origins: [APP + "/*"] });
+const toApp = (path, record) => fetch(APP + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(record) }).catch(() => {}); // it isn't running
 
 async function keep(record) {
   if (!record || !/^\d{1,12}$/.test(record.id) || typeof record.log !== "string") return;
-  const { queue = {} } = await chrome.storage.local.get("queue");
-  queue[record.id] = { record };
-  await chrome.storage.local.set({ queue });
+  await store.tx(["inbox"], "readwrite", (s) => { s.put({ record }, record.id); });
+  const { unseen = 0 } = await chrome.storage.local.get("unseen");
+  await chrome.storage.local.set({ unseen: unseen + 1 });
+  badge(unseen + 1);
+  if (await allowed()) await toApp("/api/games", record);
 }
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+// The client's log templates and card tables, which the logs are read with.
+async function keepClient(client) {
+  const { version } = await chrome.storage.local.get("version");
+  if (version === client.version) return;
+  await store.tx(["inbox"], "readwrite", (s) => { s.put({ record: client }, "client"); });
+  await chrome.storage.local.set({ version: client.version });
+  if (await allowed()) await toApp("/api/client", client);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
   if (!msg) return;
   if (msg.type === "live" && sender.tab) chrome.storage.session.set({ liveAt: msg.live ? Date.now() : 0 });
-  if (msg.type === "client" && sender.tab) inTurn(() => chrome.storage.local.set({ client: msg.client })).then(() => inTurn(flush));
-  if (msg.type === "game" && sender.tab) inTurn(() => keep(msg.record)).then(() => inTurn(flush));
-  if (msg.type === "flush" && !sender.tab) { // the popup is open: what was new is seen
-    inTurn(flush).then(() => chrome.storage.local.set({ unseen: 0 })).then(() => badge(0)).finally(() => sendResponse({ done: true }));
-    return true;
-  }
+  if (msg.type === "client" && sender.tab) inTurn(() => keepClient(msg.client));
+  if (msg.type === "game" && sender.tab) inTurn(() => keep(msg.record));
+  if (msg.type === "seen") inTurn(() => chrome.storage.local.set({ unseen: 0 })).then(() => badge(0));
 });
-chrome.runtime.onStartup.addListener(() => inTurn(flush));
+chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install") chrome.tabs.create({ url: "index.html" }); });
+
+// ---- the cards' pictures: /card-image/<name> in the pages, from KingdomCreator the first
+// time and from the browser's cache after that
+
+let files = null; // a card's name in lower-case letters and digits -> its file
+async function picture(name) {
+  files ||= fetch("card-images.json").then((r) => r.json());
+  const { base, cards } = await files, file = cards[name.toLowerCase().replace(/[^a-z0-9]+/g, "")];
+  if (!file) return new Response("", { status: 404 });
+  const cache = await caches.open("card-images"), url = base + file, had = await cache.match(url);
+  if (had) return had;
+  const r = await fetch(url);
+  if (r.ok) await cache.put(url, r.clone());
+  return r;
+}
+addEventListener("fetch", (e) => {
+  const path = new URL(e.request.url).pathname;
+  if (path.startsWith("/card-image/")) e.respondWith(picture(decodeURIComponent(path.slice(12))).catch(() => new Response("", { status: 503 })));
+});

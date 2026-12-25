@@ -10,25 +10,15 @@
 
 ## Start
 
-You need a Mac, Windows or Linux computer, a Chromium browser (Chrome, Edge, Brave, Aside) and dominion.games set to English.
+You need a computer with Chrome, Edge, Brave, Aside or another Chromium browser, and dominion.games set to English.
 
-1. **Get the program and open it.** It opens http://127.0.0.1:18765 in your browser. Keep it running while you play.
+1. **Download** [scrying-pool.zip](https://github.com/yourconscience/scrying-pool/releases/latest/download/scrying-pool.zip) and unpack it. Keep the folder: the browser runs the extension from it.
 
-   On a Mac or Linux, in a terminal:
+2. **Add it to the browser.** Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the folder. Then reload the dominion.games tab.
 
-   ```bash
-   curl -L https://github.com/yourconscience/scrying-pool/releases/latest/download/scrying-pool-$(uname -s)-$(uname -m).tar.gz | tar xz
-   ```
+3. **Play.** When a game ends, press the Scrying Pool button in the browser's toolbar to see how it went, and click the game for the full review. **Missing a game?** on that page loads the ones you played before.
 
-   ```bash
-   scrying-pool/scry
-   ```
-
-   On Windows, download [scrying-pool-Windows.zip](https://github.com/yourconscience/scrying-pool/releases/latest/download/scrying-pool-Windows.zip), unpack it and open `scry.exe`. If Windows warns that it doesn't know the program, click **More info**, then **Run anyway**.
-
-2. **Add the extension.** Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder inside `scrying-pool`. Then reload the dominion.games tab.
-
-3. **Play.** When a game ends, press the extension's button to see how the game went, and click the game for the full review.
+To update, put the new files into the same folder and press the reload arrow on the extension's card in `chrome://extensions`. Your games stay.
 
 ## What you get
 
@@ -61,13 +51,12 @@ Paste the chat of a match and get one short section per game. <a href="https://y
 
 ## More
 
-- [Loading games](docs/capture.md): games you played before the extension, and the Games page on your phone.
-- [Scouting an opponent](docs/capture.md#scouting-an-opponent) and [comparing a league division](docs/league.md), on a Mac.
-- [How it works](docs/internals.md), for developers. To build it yourself: `go install github.com/yourconscience/scrying-pool/scry@latest` with [Go](https://go.dev/dl/) 1.26 or newer.
+- [Saving and loading games](docs/capture.md): what the extension does on dominion.games, and backups.
+- [How it works](docs/internals.md), for developers, and the `scry` command: the same pages on your phone, loading games every morning, [comparing a league division](docs/league.md).
 
 ## Good to know
 
-- **Private.** Your games stay on your computer. Nothing is sent anywhere unless you publish your profile.
+- **Private.** Your games stay in your browser. Save them to a file from the Games page now and then: removing the extension deletes them.
 - **Finished games only.** The dominion.games Terms of Service ban tools that help during a game, so while one is on, the button shows nothing.
 - **Card art** belongs to Rio Grande Games. The app downloads the images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator) when it first shows a card; none are stored here.
 - **Not affiliated** with Shuffle iT, Rio Grande Games, DomBot or the Dominion League.
