@@ -103,19 +103,6 @@ func LoadGames(client *cartographer.Client, dir string, ids []string) ([]*Saved,
 }
 
 func loadFiles(client *cartographer.Client, files []string) ([]*Saved, error) {
-	// the kingdom viewer can name cards by the client's key ("Coin Of The Realm")
-	names := map[string]string{}
-	for key, c := range client.Cards { // the card's own name: the score screen's "Sack Of Loot" is the log's "Sack of Loot"
-		names[strings.ToLower(key)] = c.Name
-	}
-	canon := func(cards []string) []string {
-		for i, c := range cards {
-			if n, ok := names[strings.ToLower(c)]; ok {
-				cards[i] = n
-			}
-		}
-		return cards
-	}
 	var out []*Saved
 	for _, f := range files {
 		if strings.HasSuffix(f, ".bot.log") {
@@ -135,7 +122,7 @@ func loadFiles(client *cartographer.Client, files []string) ([]*Saved, error) {
 		}
 		s := &Saved{ID: strings.TrimSuffix(filepath.Base(f), ".log"), Score: string(score), Account: g.Players[0],
 			Row: Header(string(score), "row"), Original: cartographer.OriginalPlayers(string(score)),
-			Kingdom: canon(Cards(string(score), "kingdom")), Landscapes: canon(Cards(string(score), "landscapes"))}
+			Kingdom: client.CardNames(Cards(string(score), "kingdom")), Landscapes: client.CardNames(Cards(string(score), "landscapes"))}
 		if seats := cartographer.SeatNames(g.Players, s.Original); seats != nil {
 			if g, err = client.Parse(string(text), seats); err != nil {
 				continue

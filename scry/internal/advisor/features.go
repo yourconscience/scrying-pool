@@ -41,7 +41,7 @@ type Features struct {
 
 	Opening       string   `json:"opening"`          // Coppers in hand on turns 1 and 2, by openingSplit: "4/3", "2/5", "other", "" unknown
 	OpeningBuys   []string `json:"opening_buys"`     // cards bought or gained on turns 1-2
-	Opened        []string `json:"opened,omitempty"` // the kingdom cards among them, by their kingdom name ("Augur Pile")
+	Opened        []string `json:"opened,omitempty"` // the kingdom cards among them, by the pile's name ("Augurs")
 	FirstGold     int      `json:"first_gold"`       // Me's turn of the first Gold, 0 if none
 	FirstProvince int      `json:"first_province"`   // Me's turn of the first Province, 0 if none
 	Coins         []int    `json:"coins"`            // Me's $ on each of their turns

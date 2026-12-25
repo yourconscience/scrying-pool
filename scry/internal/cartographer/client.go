@@ -55,6 +55,7 @@ type Client struct {
 	Templates []*Template
 	Cards     map[string]*Card // by Name
 	forms     map[string][]form
+	names     map[string]string // a card's key or name in lower case -> Name
 }
 
 // Template is one log line template, e.g. BUY_AND_GAIN "Argument0 buys and gains Argument1.".
@@ -157,7 +158,7 @@ func ParseClient(b []byte) (*Client, error) {
 	if version == "" {
 		version = reVersion.FindString(f.Source)
 	}
-	c := &Client{Version: version, Cards: map[string]*Card{}, forms: map[string][]form{}}
+	c := &Client{Version: version, Cards: map[string]*Card{}, forms: map[string][]form{}, names: map[string]string{}}
 
 	byKey := map[string]*Card{}
 	for _, n := range f.Names {
@@ -189,6 +190,12 @@ func ParseClient(b []byte) (*Client, error) {
 		c.addForm(card.Name, card, false)
 		c.addForm(card.Noun, card, false)
 		c.addForm(card.Plural, card, true)
+	}
+	for _, card := range byKey {
+		c.names[strings.ToLower(card.Key)] = card.Name
+	}
+	for name, card := range c.Cards {
+		c.names[strings.ToLower(name)] = card.Name
 	}
 	for _, fs := range c.forms {
 		sort.Slice(fs, func(i, j int) bool { return len(fs[i].text) > len(fs[j].text) })
@@ -321,6 +328,19 @@ func (c *Client) ShowCards(s string) string {
 		}
 		return m[1 : len(m)-1]
 	})
+}
+
+// CardNames gives cards the names the log has: the kingdom viewer and the score
+// screen can write the client's keys ("Fools Gold", "Coin Of The Realm").
+func (c *Client) CardNames(cards []string) []string {
+	var out []string
+	for _, name := range cards {
+		if n, ok := c.names[strings.ToLower(name)]; ok {
+			name = n
+		}
+		out = append(out, name)
+	}
+	return out
 }
 
 // byKeyName finds a card by the client's key ("The Skys Gift").
