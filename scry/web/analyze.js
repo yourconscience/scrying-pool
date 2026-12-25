@@ -572,6 +572,7 @@ if (matchMedia("(hover: hover)").matches) {
   const preview = el("img", "preview");
   preview.alt = "";
   preview.hidden = true;
+  preview.onerror = () => { preview.hidden = true; };
   document.body.append(preview);
   document.addEventListener("mouseover", (e) => {
     const t = e.target.closest && e.target.closest("[data-image]");

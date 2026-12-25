@@ -95,7 +95,7 @@
 .ins button.face:hover { filter: brightness(1.08); }
 .ins button.face.wide { aspect-ratio: 473 / 296; }
 .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.face span { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; font: 600 17px/1.25 var(--sans); text-align: center; }
+.face span { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; font: 600 17px/1.25 var(--sans); text-align: center; overflow-wrap: anywhere; }
 .face.has span { display: none; }
 .k-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 14px; max-width: 880px; }
 .k-grid p { margin: 6px 0 0; font-weight: 600; line-height: 1.3; }
@@ -138,5 +138,6 @@
   .g-main { padding-top: 0; }
   .k-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; font-size: 15px; }
   .k-lands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .face span { padding: 6px; font-size: 15px; }
   .g-review .pics { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 }
