@@ -72,38 +72,55 @@
 .river .u { fill: var(--up); } .river .d { fill: var(--down); }
 .river .at { stroke: var(--ink); stroke-width: 2; }
 .river .dot { fill: var(--ink); animation: none; }
-.at-turn { margin: 10px 0 0; min-height: 3em; }
+.at-turn { margin: 10px 0 0; font-size: 17.5px; }
 .at-turn b { font-weight: 600; }
 
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 24px 36px; margin-top: 24px; }
 .g-review h2 { margin-bottom: 8px; }
-.why { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.why { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; font-size: 17.5px; max-width: 78ch; }
 .why li { padding-left: 14px; border-left: 4px solid var(--none); }
 .why li.good { border-color: var(--up); } .why li.bad { border-color: var(--down); }
-.ins table.vs { min-width: 0; }
+.ins table.vs { min-width: 0; max-width: 880px; }
 .ins table.vs th, .ins table.vs td { position: static; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); white-space: normal; background: none; }
 .ins table.vs tbody tr { cursor: default; }
 .ins table.vs tbody tr:hover td { background: none; }
 .ins table.vs thead th { overflow-wrap: anywhere; }
 .ins table.vs tbody th { font-size: inherit; color: var(--ink-2); font-weight: 400; }
 
-/* kingdom: this game's copies, then your record over every saved game */
-.ins .kc { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(90px, 0.9fr); gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 5px 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.ins button.kc:hover { background: var(--hover); }
-.kc.skip .name { color: var(--muted); }
-.kc-h { color: var(--muted); font-size: 14.5px; min-height: 0 !important; }
-.rec { display: grid; gap: 3px; font-size: 14.5px; }
-.rec small { font-size: 13px; color: var(--ink-2); }
-.bar { position: relative; height: 6px; border-radius: 3px; background: var(--neutral); }
+/* cards: the whole face in the kingdom, the art with its count and name elsewhere.
+   Without a picture both are a plate in the colour of the card's kind. */
+.g-review section { margin-top: 32px; }
+.ins button.face, .ins button.pic { width: 100%; padding: 0; border: 0; border-radius: 8px; color: #fff; cursor: zoom-in; }
+.ins button.face { position: relative; display: block; overflow: hidden; background: #4d5561; aspect-ratio: 296 / 473; border-radius: 9px; }
+.ins button.face:hover { filter: brightness(1.08); }
+.ins button.face.wide { aspect-ratio: 473 / 296; }
+.face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.face span { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; font: 600 17px/1.25 var(--sans); text-align: center; }
+.face.has span { display: none; }
+.k-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 14px; max-width: 880px; }
+.k-grid p { margin: 6px 0 0; font-weight: 600; line-height: 1.3; }
+.k-grid .rec { margin-top: 2px; font-weight: 400; color: var(--ink-2); }
+.k-grid .rec b { font-weight: 600; } .rec .up { color: var(--up-ink); } .rec .down { color: var(--down-ink); }
+.k-grid .skip .face img { filter: grayscale(0.85) opacity(0.55); }
+.k-lands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; max-width: 560px; margin-top: 18px; }
+.bar { position: relative; display: block; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--neutral); }
 .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--none); }
 .bar i.up { background: var(--up); } .bar i.down { background: var(--down); }
-.bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink-2); }
+.bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 
-.deck { margin: 0 0 12px; }
-.deck b { display: block; font-weight: 600; margin-bottom: 4px; }
-.deck span { display: inline-block; margin: 0 6px 6px 0; padding: 3px 9px; border-radius: 6px; background: var(--panel); border-left: 3px solid var(--axis); font-size: 15px; }
-.deck .treasure { border-color: var(--coin); } .deck .victory { border-color: var(--up); } .deck .curse { border-color: var(--down); }
-.g-more { margin-top: 24px; }
+.river .pics { margin-top: 10px; min-height: 92px; }
+
+.g-card { width: min(94vw, 680px); max-width: none; border: 0; border-radius: 16px; padding: 20px; background: var(--panel); color: var(--ink); font: 17px/1.5 var(--sans); }
+.g-card::backdrop { background: rgb(0 0 0 / 0.6); }
+.g-card[open] { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.g-card img { flex: 0 1 300px; min-width: 0; width: 300px; height: auto; border-radius: 12px; }
+.g-card div { flex: 1 1 220px; }
+.g-card h2 { font-size: 26px; margin: 0 0 10px; }
+.g-card p { margin: 0 0 6px; }
+.g-card button { display: block; width: 100%; min-height: 44px; margin-top: 10px; border: 1px solid var(--axis); border-radius: 10px; background: none; color: inherit; }
+.g-card button:hover { background: var(--hover); }
+
+.g-more { margin: 6px 0 0; }
 .g-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
 .multi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
 .ins .multi button { background: var(--panel); border: 0; border-radius: 12px; padding: 12px 14px; color: inherit; font: inherit; text-align: left; }
@@ -119,4 +136,7 @@
   .g-find input, .g-find select { font-size: 16px; }
   body.reading .top { display: none; }
   .g-main { padding-top: 0; }
+  .k-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; font-size: 15px; }
+  .k-lands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .g-review .pics { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 }

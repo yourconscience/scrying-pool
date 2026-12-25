@@ -1,36 +1,36 @@
 /* Layout: one reading column; form on top, notes below. Palette from Dominion's card frames:
    Victory green for actions, Treasure gold for the players' names, parchment-grey paper. */
 :root {
-  --paper: #f2f3ee;
+  --paper: #eff0f2;
   --panel: #ffffff;
-  --ink: #1d2219;
-  --muted: #586152;
-  --rule: #d8dccf;
-  --victory: #2f6a35;
+  --ink: #0e1014;
+  --muted: #575c66;
+  --rule: #d6d9de;
+  --victory: #0c7a56;
   --on-victory: #ffffff;
   --treasure: #8a6100;
   --warn: #f6ecc9;
-  --code: #e7eadf;
+  --code: #e2e5e9;
   --p0: #2f62a8;
   --p1: #b4462f;
   --p2: #6b4fa0;
   --p3: #1f7a6d;
   --display: "Cinzel", "Trajan Pro", Georgia, serif;
-  --body: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --body: Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #121510;
-    --panel: #1b1f18;
-    --ink: #edf0e7;
-    --muted: #a7af9c;
-    --rule: #343a2e;
-    --victory: #8acd7f;
-    --on-victory: #10140e;
+    --paper: #0d0e11;
+    --panel: #1a1c21;
+    --ink: #f5f6f8;
+    --muted: #a3a8b2;
+    --rule: #2b2e35;
+    --victory: #2cc995;
+    --on-victory: #06251a;
     --treasure: #e6b94f;
     --warn: #3a3420;
-    --code: #262b22;
+    --code: #22252b;
     --p0: #7aa7e8;
     --p1: #ee8a6f;
     --p2: #b49be0;
@@ -39,16 +39,16 @@
   }
 }
 :root[data-theme="dark"] {
-  --paper: #121510;
-  --panel: #1b1f18;
-  --ink: #edf0e7;
-  --muted: #a7af9c;
-  --rule: #343a2e;
-  --victory: #8acd7f;
-  --on-victory: #10140e;
+  --paper: #0d0e11;
+  --panel: #1a1c21;
+  --ink: #f5f6f8;
+  --muted: #a3a8b2;
+  --rule: #2b2e35;
+  --victory: #2cc995;
+  --on-victory: #06251a;
   --treasure: #e6b94f;
   --warn: #3a3420;
-  --code: #262b22;
+  --code: #22252b;
   --p0: #7aa7e8;
   --p1: #ee8a6f;
   --p2: #b49be0;
@@ -57,17 +57,19 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+:root[data-theme="light"] { color-scheme: light; }
 html { scrollbar-gutter: stable; } /* pages with and without a scrollbar keep the menu in one place */
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.5 var(--body);
+  font: 16.5px/1.5 var(--body);
+  -webkit-font-smoothing: antialiased;
 }
 /* every page: the same column as the navigation and the footer */
 header, main { max-width: 1360px; margin: 0 auto; padding-inline: 16px; }
 header { padding-block: 32px 8px; }
-h1, article h1, article h2 { font-family: var(--display); font-weight: 700; letter-spacing: 0.02em; text-wrap: balance; }
+h1, article h1, article h2 { font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
 header h1 { margin: 0 0 4px; font-size: 2rem; }
 header p, .note { margin: 0 0 20px; color: var(--muted); max-width: 65ch; }
 code { font-family: var(--mono); font-size: 0.9em; }
@@ -226,13 +228,16 @@ article li > strong:first-child { color: var(--treasure); }
   max-width: 1360px;
   margin: 0 auto;
   padding: 14px 16px 0;
-  font: 16.5px/1.5 Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16.5px/1.5 var(--body);
 }
 .top a { color: var(--muted); text-decoration: none; }
 .top a:hover, .top a[aria-current="page"] { color: var(--ink); }
 .top .brand { font-family: var(--display); font-weight: 700; color: var(--ink); margin-right: auto; letter-spacing: 0.03em; }
+.top button.theme { align-self: center; display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -12px -10px -6px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.top button.theme:hover { color: var(--ink); }
 @media (max-width: 860px) {
-  .top { gap: 0 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); font-size: 15.5px; }
+  .top button.theme { margin: 0 -10px 0 auto; }
+  .top { gap: 0 10px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); font-size: 15.5px; }
   .top a { min-height: 44px; display: inline-flex; align-items: center; }
   .top .brand { display: none; }
 }
@@ -256,6 +261,16 @@ article li > strong:first-child { color: var(--treasure); }
 .steps ol { padding-left: 22px; max-width: 72ch; }
 .steps li { margin: 8px 0; }
 .steps code, .module code { font: 0.88em var(--mono); background: var(--code); padding: 1px 5px; border-radius: 4px; }
+/* A card as its art, with how many and its name on it; without a picture, a plate in
+   the colour of the card's kind. */
+.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.pic { position: relative; display: block; height: 92px; border-radius: 8px; overflow: hidden; background: #4d5561; color: #fff; text-decoration: none; }
+/* the card's art starts under its name: 17.6% of the width down */
+.pic img { position: absolute; left: 0; top: 0; width: 100%; transform: translateY(-11%); }
+.pic span { position: absolute; inset: auto 0 0; padding: 14px 8px 5px; background: linear-gradient(transparent, rgb(10 12 16 / 0.88) 45%); font: 600 15px/1.2 var(--body); text-align: left; }
+.pic span b { font-size: 18px; }
+.pic:hover { filter: brightness(1.08); }
+.pic.treasure { background: #9a7415; } .pic.victory { background: #3c7a45; } .pic.curse { background: #6d4a86; }
 /* a pulsing "waiting" dot */
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--victory); animation: pulse 1.4s ease-in-out infinite; flex: none; }
 @keyframes pulse { 50% { opacity: 0.25; } }

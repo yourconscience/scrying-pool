@@ -58,7 +58,7 @@ function paint(node, name) {
   if (card && card.image) node.dataset.image = card.image;
 }
 
-// A card face: the image from card-images/ when the app has it.
+// A card face: its image, when there is one.
 function face(name, cls) {
   const card = game.cards[name];
   if (!card || !card.image) return null;
@@ -66,6 +66,14 @@ function face(name, cls) {
   img.alt = name;
   img.loading = "lazy";
   img.src = card.image;
+  img.onerror = () => { // no picture: a tile or a chip with the name
+    card.image = "";
+    const node = img.parentElement;
+    if (cls === "land") return node.replaceWith(chip(name, name));
+    node.classList.remove("face");
+    delete node.dataset.image;
+    img.remove();
+  };
   return img;
 }
 
@@ -81,6 +89,23 @@ function deckChips(deck) {
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([name, n]) => chip(name, n > 1 ? `${n}× ${name}` : name));
+}
+
+// The same as tiles with the cards' art.
+function deckTiles(deck) {
+  const box = el("div", "pics");
+  for (const [name, n] of Object.entries(deck || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+    const types = (game.cards[name] || { types: [] }).types;
+    const a = el("a", "pic " + (["Curse", "Victory", "Treasure"].find((t) => types.includes(t)) || "").toLowerCase());
+    paint(a, name);
+    const img = face(name), text = el("span");
+    if (img) a.append(img);
+    if (n > 1) text.append(el("b", "", n + " "));
+    text.append(name);
+    a.append(text);
+    box.append(a);
+  }
+  return box;
 }
 
 // chips for a turn's [{card, n}] list, adding up repeats
@@ -368,10 +393,10 @@ function renderZones(t) {
       const row = el("div", "zone");
       const name = el("span", "name");
       name.append(document.createTextNode((ZONE_NAMES[z] || z) + " "), el("b", "", String(sum(cards.known) + (cards.unknown || 0))));
-      const list = el("span", "cards");
-      list.append(...deckChips(cards.known));
+      const list = deckTiles(cards.known);
       if (cards.unknown) {
-        const u = el("span", "chip unknown", `${cards.unknown} unnamed`);
+        const u = el("div", "pic unknown");
+        u.append(el("span", "", `${cards.unknown} unnamed`));
         u.title = "The log doesn't name these cards";
         list.append(u);
       }
@@ -453,8 +478,7 @@ function renderDecks() {
     const sec = el("div", "deck");
     const h = el("h3");
     h.append(swatch(p), el("span", "", `${p} · ${sum(last.decks[p])} cards`));
-    const cards = el("div", "cards");
-    cards.append(...deckChips(last.decks[p]));
+    const cards = deckTiles(last.decks[p]);
     const table = el("table");
     const vp = Object.entries(game.final_vp[p] || {}).sort((a, b) => b[1] - a[1]);
     for (const [k, n] of vp) {

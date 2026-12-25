@@ -70,7 +70,6 @@ On the Games page, **Missing a game?** loads your 25 latest rated games that are
 - `-other N` loads up to N games saved earlier from the second seat instead, latest first (`-other N GAME ...` for chosen ones). On 2026-11-03, 30 games took 8 minutes: 28 merged, and 2 stayed as they were because their two logs ended differently.
 - `-since 2160h` also loads the games a `manifest-*.json` in the games folder (DomBot's `!prior` list, with what became of each game) marks `not-tried`, played within the last 90 days. Each keeps its row from the manifest, so it has its date and scores. Games already saved are skipped, so the flag can stay on a daily run.
 - `-publish REPO` then rebuilds `site-data/` in a clean checkout of this repository on a new branch from `origin/main`, pushes it and opens a pull request with `gh`. With `-merge` it waits for the pull request's checks and merges it, so the site redeploys on its own.
-- Card images go into the published profiles only when `card-images/` is in the working directory or `$SCRY_CARD_IMAGES` names it; a launchd agent runs from `/`, so set `SCRY_CARD_IMAGES` in its `EnvironmentVariables`.
 
 To run it by hand, use `tools/collect.sh` (`SCRY_HOST=HOST tools/collect.sh` from another machine), not plain `scry collect` over ssh: there the browser and the keychain refuse it. The script runs one launchd job, shows its output and exits with its code; its header says why, and what stops a run.
 

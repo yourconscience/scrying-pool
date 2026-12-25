@@ -59,9 +59,9 @@ func newHandler() http.Handler {
 		http.ServeFile(w, r, p)
 	})
 	mux.HandleFunc("GET /card-image/{name}", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := cardImage(r.PathValue("name"))
-		if !ok {
-			http.NotFound(w, r)
+		p, err := cardImagePath(r.PathValue("name"))
+		if err != nil {
+			http.NotFound(w, r) // the pages draw a tile with the card's name instead
 			return
 		}
 		w.Header().Set("Cache-Control", "max-age=604800")
@@ -628,8 +628,8 @@ func insights(player string) (*advisor.Insights, error) {
 	return in, nil
 }
 
-// cardImages maps the profile's kingdom cards that have an image in
-// card-images/ to a URL; the function gets the card and the image's path there.
+// cardImages maps the profile's kingdom cards that have an image to a URL; the
+// function gets the card and its file in KingdomCreator's folder.
 func cardImages(in *advisor.Insights, link func(name, rel string) string) map[string]string {
 	// the page's filters list cards from fewer games than in.Cards does
 	names := map[string]bool{}
@@ -643,12 +643,8 @@ func cardImages(in *advisor.Insights, link func(name, rel string) string) map[st
 	}
 	out := map[string]string{}
 	for name := range names {
-		if p, ok := cardImage(name); ok {
-			rel, err := filepath.Rel(cardImageDir(), p)
-			if err != nil {
-				continue
-			}
-			out[name] = link(name, filepath.ToSlash(rel))
+		if rel, ok := cardImage(name); ok {
+			out[name] = link(name, rel)
 		}
 	}
 	return out

@@ -69,7 +69,7 @@ Paste the chat of a match and get one short section per game. <a href="https://y
 
 - **Private.** Your games stay on your computer. Nothing is sent anywhere unless you publish your profile.
 - **Finished games only.** The dominion.games Terms of Service ban tools that help during a game, so while one is on, the button shows nothing.
-- **Card art** belongs to Rio Grande Games. The app shows images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator); none are stored here.
+- **Card art** belongs to Rio Grande Games. The app downloads the images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator) when it first shows a card; none are stored here.
 - **Not affiliated** with Shuffle iT, Rio Grande Games, DomBot or the Dominion League.
 
 <sub>Code: [MIT](LICENSE). Icons: [Phosphor](https://phosphoricons.com) (MIT).</sub>

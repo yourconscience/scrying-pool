@@ -59,6 +59,63 @@ const chance = (g) => 1 / (1 + Math.exp(-(g.my_level - g.opp_level) / 7.5)); // 
 const when = (g) => (g.played ? new Date(g.played) : new Date(g.date.replace(/-/g, " ")));
 const dayOf = (g) => when(g).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }).replace(" " + new Date().getFullYear(), "");
 
+// ---- cards
+
+function picture(card) {
+  const i = el("img", "");
+  i.alt = "";
+  i.loading = "lazy";
+  i.src = "/card-image/" + encodeURIComponent(card);
+  return i;
+}
+// The whole card. A card without a picture shows its name.
+function face(card, wide) {
+  const b = el("button", "face" + (wide ? " wide" : ""), picture(card), el("span", "", card)), i = b.firstChild;
+  b.type = "button";
+  b.title = card;
+  i.addEventListener("load", () => b.classList.add("has"));
+  i.addEventListener("error", () => i.remove());
+  b.addEventListener("click", () => zoom(card));
+  return b;
+}
+// A card as its art, with how many and its name on it.
+function tile(card, n, kind) {
+  const b = el("button", "pic " + (kind || ""), picture(card), el("span", "", n > 1 ? el("b", "", `${n} `) : null, card));
+  b.type = "button";
+  b.firstChild.addEventListener("error", (e) => e.target.remove());
+  b.addEventListener("click", () => zoom(card));
+  return b;
+}
+// "Groom, 2× Horse" as [{card, n}]
+const cardsOf = (text) => (text || "").split(", ").filter(Boolean).map((x) => { const m = /^(\d+)× (.+)$/.exec(x); return m ? { card: m[2], n: +m[1] } : { card: x, n: 1 }; });
+
+// Your games where you took a kingdom card, and those where you left it.
+const withCard = (card) => history.filter((h) => h.took && h.took[card]);
+const without = (card) => history.filter((h) => h.took && !h.took[card] && (h.kingdom || []).includes(card));
+
+// The card in full, with your record.
+function zoom(card) {
+  const d = $("card"), took = withCard(card), left = without(card), text = el("div", "", el("h2", "", card));
+  const line = (gs, how) => el("p", "", el("b", "", pct(mean(gs.map((h) => h.result)))), ` in ${count(gs.length, "game")} ${how}`);
+  if (took.length) text.append(line(took, "where you took it"));
+  if (left.length) text.append(line(left, "where you left it"));
+  if (took.length + left.length) {
+    text.append(el("p", "hint", `You score ${pct(mean(history.map((h) => h.result)))} overall.`));
+    const all = el("button", "", "Show every game with it");
+    all.type = "button";
+    all.addEventListener("click", () => { d.close(); $("q").value = card; list(); scrollTo(0, 0); $("list").scrollTop = 0; if (narrow()) location.hash = ""; });
+    text.append(all);
+  }
+  const close = el("button", "", "Close");
+  close.type = "button";
+  close.addEventListener("click", () => d.close());
+  text.append(close);
+  const i = picture(card);
+  i.addEventListener("error", () => i.remove());
+  d.replaceChildren(i, text);
+  d.showModal();
+}
+
 // ---- the lead: your VP minus theirs after each turn
 
 // The area between the lead and zero, as steps, in a w by h box.
@@ -86,7 +143,7 @@ function drawSmall(s, gap) {
 // The large one: point at it, or use the arrow keys, to read a turn.
 function river(g) {
   const gap = g.view.gap, W = 800, H = 230, L = 34;
-  const box = el("div", "river"), out = el("p", "at-turn");
+  const box = el("div", "river"), out = el("p", "at-turn"), got = el("div", "pics");
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "slider", "aria-label": "Turn", "aria-valuemin": 1, "aria-valuemax": gap.length });
   let at = 0;
   gap.forEach((p, i) => { if (Math.abs(p.gap - (i ? gap[i - 1].gap : 0)) > Math.abs(gap[at].gap - (at ? gap[at - 1].gap : 0))) at = i; });
@@ -119,10 +176,10 @@ function river(g) {
     line.setAttribute("x1", x); line.setAttribute("x2", x);
     dot.setAttribute("cx", x); dot.setAttribute("cy", c.y(p.gap));
     const who = p.mine ? "you" : g.opponent;
-    const text = `had $${p.coins} and ${p.gained ? "gained " + p.gained : "gained nothing"}.`;
-    out.replaceChildren(el("b", "", `Turn ${p.turn}, ${who}: `), `${text} You ${p.gap === before ? `stayed ${stand(p.gap)}` : `went from ${stand(before)} to ${stand(p.gap)}`}.`);
+    out.replaceChildren(el("b", "", `Turn ${p.turn}, ${who}: `), `$${p.coins}${p.gained ? "" : ", gained nothing"}. You ${p.gap === before ? `stayed ${stand(p.gap)}` : `went from ${stand(before)} to ${stand(p.gap)}`}.`);
+    got.replaceChildren(...cardsOf(p.gained).map((c) => tile(c.card, c.n)));
     s.setAttribute("aria-valuenow", at + 1);
-    s.setAttribute("aria-valuetext", out.textContent);
+    s.setAttribute("aria-valuetext", out.textContent + (p.gained ? ` Gained ${p.gained}.` : ""));
   };
   const point = (e) => pick(Math.floor((e.clientX - s.getBoundingClientRect().left - L) / c.step));
   s.addEventListener("pointerdown", point);
@@ -132,7 +189,7 @@ function river(g) {
     if (d) { e.preventDefault(); pick(at + d); }
   });
   new ResizeObserver(draw).observe(s);
-  box.append(s, out);
+  box.append(s, out, got);
   return box;
 }
 
@@ -270,38 +327,36 @@ function record(list, base) {
 }
 
 function kingdom(g) {
-  const box = el("div", ""), base = sum(history, (h) => h.result) / history.length;
+  const base = mean(history.map((h) => h.result));
   const copies = (side, card) => { const c = side.deck.find((x) => x.card === card); return c ? c.n : 0; };
-  box.append(el("div", "kc kc-h", el("span", "", "Card"), el("span", "", "Copies"), el("span", "", "Your score with it")));
   const cards = [...(g.kingdom || [])].sort((a, b) => !!g.took[b] - !!g.took[a] || copies(g.view.you, b) - copies(g.view.you, a) || a.localeCompare(b));
-  for (const card of cards) {
-    const took = !!g.took[card], past = history.filter((h) => h.took && h.took[card]);
-    const skipped = history.filter((h) => h.took && !h.took[card] && (h.kingdom || []).includes(card));
-    const rec = el("span", "rec", past.length ? "" : "never taken");
+  const grid = el("div", "k-grid", ...cards.map((card) => {
+    const past = withCard(card), box = el("div", g.took[card] ? "" : "skip", face(card), el("p", "", `You ${copies(g.view.you, card)}, they ${copies(g.view.them, card)}`));
     if (past.length) {
       const r = record(past, base), bar = el("span", "bar", el("i", r.cls), el("b"));
       bar.firstChild.style.width = pct(r.p);
       bar.lastChild.style.left = pct(base);
-      rec.append(`${pct(r.p)} of ${r.n}`, bar);
-    }
-    if (past.length || skipped.length) rec.append(el("small", "", skipped.length ? `skipped ${pct(mean(skipped.map((h) => h.result)))} of ${skipped.length}` : "never skipped"));
-    const b = el("button", "kc" + (took ? "" : " skip"), el("span", "name", card), el("span", "", `${copies(g.view.you, card)}, ${copies(g.view.them, card)}`), rec);
-    b.type = "button";
-    b.title = `Every game with ${card}`;
-    b.addEventListener("click", () => { $("q").value = card; list(); scrollTo(0, 0); $("list").scrollTop = 0; if (narrow()) location.hash = ""; });
-    box.append(b);
-  }
-  box.append(el("p", "hint", `Copies are yours and theirs in the final decks. The score is over ${count(history.length, "saved game")}; the line is your overall ${pct(base)}. Skipped is your score when the card was in the kingdom and you didn't take it. Green and orange mark a clear difference.`));
-  return box;
+      box.append(el("p", "rec", el("b", r.cls, pct(r.p)), ` of ${r.n}`, bar));
+    } else box.append(el("p", "rec", "never taken"));
+    return box;
+  }));
+  const lands = (g.landscapes || []).map((c) => face(c, true));
+  return el("section", "", el("h2", "", "Kingdom"), grid, lands.length ? el("div", "k-lands", ...lands) : null,
+    el("p", "hint", `Copies are from the final decks. The percent is your score in every saved game where you took the card, the mark on the bar is your overall ${pct(base)}; green and orange are clear differences. Press a card to read it.`));
+}
+
+// What each player had to spend on turns 1 and 2 and what they bought.
+function openings(g) {
+  return el("div", "two", ...[["You opened", g.opening, g.opening_buys], [`${g.opponent} opened`, g.them.opening, g.them.opening_buys]].map(([who, split, buys]) =>
+    el("section", "", el("h2", "", who + (split && split !== "other" ? " with $" + split.replace("/", ", then $") : "")),
+      buys && buys.length ? el("div", "pics", ...buys.map((c) => tile(c, 1))) : el("p", "g-facts", "The log doesn't show what they bought."))));
 }
 
 function versus(g) {
   const v = g.view, t = g.them, turn = (n) => (n ? "turn " + n : "none");
   const usual = (f) => { const m = mean(history.map(f).filter((x) => x > 0)); return m === null ? "" : num(m); };
   const mid = (c) => (c && c.length > 2 ? mean(c.slice(2, 12)) : 0);
-  const opening = (split, buys) => el("span", "", ...[split && split !== "other" ? split + ": " : "", (buys || []).join(", ") || "unknown"]);
   const rows = [
-    ["Opening", opening(g.opening, g.opening_buys), opening(t.opening, t.opening_buys), ""],
     ["First Gold", turn(g.first_gold), turn(t.first_gold), usual((h) => h.first_gold)],
     ["First Province", turn(g.first_province), turn(t.first_province), usual((h) => h.first_province)],
     ["$ a turn, turns 3 to 12", "$" + num(g.coins_mid), "$" + num(t.coins_mid), "$" + usual((h) => mid(h.coins))],
@@ -330,11 +385,12 @@ function tempo(g) {
 }
 
 function decks(g) {
-  return ["you", "them"].map((k) => {
+  return el("div", "two", ...["you", "them"].map((k) => {
     const s = g.view[k];
-    const points = s.vp.map((x) => `${x.label} ${x.vp}`).join(", ") || "no points";
-    return el("div", "deck", el("b", "", `${k === "you" ? "You" : g.opponent}, ${count(s.cards, "card")}`), ...s.deck.map((c) => el("span", c.kind, `${c.n} ${c.card}`)), el("div", "hint", `Points: ${points}.`));
-  });
+    return el("section", "", el("h2", "", k === "you" ? "Your final deck" : `${g.opponent}'s final deck`),
+      el("p", "g-facts", `${count(s.cards, "card")}, ${count(s.total, "point")}${s.vp.length ? ": " + s.vp.map((x) => `${x.label} ${x.vp}`).join(", ") : ""}.`),
+      el("div", "pics", ...s.deck.map((c) => tile(c.card, c.n, c.kind))));
+  }));
 }
 
 const HANDS = {
@@ -369,18 +425,14 @@ function gamePage(g) {
     out.push(jump);
   }
   if (!g.view) return [...out, tempo(g)];
-  out.push(river(g));
+  out.push(why(g), river(g));
   if (g.view.note) out.push(el("p", "hint", g.view.note));
-  out.push(el("div", "two",
-    el("section", "", el("h2", "", "What stood out"), why(g)),
-    el("section", "", el("h2", "", "You against them"), versus(g)),
-    el("section", "", el("h2", "", "Kingdom"), kingdom(g), g.landscapes && g.landscapes.length ? el("p", "", "Also: " + g.landscapes.join(", ")) : null),
-    el("section", "", el("h2", "", "Final decks"), ...decks(g))));
   if (!STATIC) {
     const a = el("a", "", "Replay it turn by turn");
     a.href = "analyze.html#" + g.id;
     out.push(el("p", "g-more", a));
   }
+  out.push(kingdom(g), openings(g), decks(g), el("section", "", el("h2", "", "You against them"), versus(g)));
   return out;
 }
 
