@@ -40,7 +40,7 @@ func buildSite(out string, players []string, data string) error {
 	if err != nil {
 		return err
 	}
-	for _, f := range []string{"style.css", "games.css", "games.js", "insights.css", "insights.js", "favicon.svg"} {
+	for _, f := range []string{"style.css", "theme.js", "games.css", "games.js", "insights.css", "insights.js", "favicon.svg"} {
 		b, err := webFiles.ReadFile("web/" + f)
 		if err != nil {
 			return err
@@ -185,8 +185,8 @@ func copyProfiles(src, dir string) (int, error) {
 	return len(list.Players), nil
 }
 
-// kingdomCreatorImages is where the files in card-images/ come from, pinned to
-// the commit they were copied at.
+// kingdomCreatorImages is where the files in cards/images.txt are, pinned to the
+// commit of the list.
 const kingdomCreatorImages = "https://raw.githubusercontent.com/blakevanlan/KingdomCreator/d9a802db2e41d52786eaa02097279cbf1b64c778/docs/img/cards/"
 
 var reSlug = regexp.MustCompile(`[^a-z0-9]+`)

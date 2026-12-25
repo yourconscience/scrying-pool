@@ -97,7 +97,7 @@ func loadGameView(client *cartographer.Client, dir, id string) (*gameView, error
 		return nil, err
 	}
 	v := &gameView{ID: id, Row: advisor.Header(string(score), "row"), Header: g.Header, Cards: map[string]Card{},
-		Kingdom: advisor.Cards(string(score), "kingdom"), Lands: advisor.Cards(string(score), "landscapes")}
+		Kingdom: client.CardNames(advisor.Cards(string(score), "kingdom")), Lands: client.CardNames(advisor.Cards(string(score), "landscapes"))}
 	if len(g.Players) > 0 {
 		v.Account = g.Players[0]
 	}

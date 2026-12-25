@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -81,34 +82,45 @@ func artPath(file string) (string, error) {
 	if _, err := os.Stat(p); err == nil {
 		return p, nil
 	}
-	if err := os.MkdirAll(artDir(), 0o755); err != nil {
+	err := download(artURL(file), p)
+	if errors.Is(err, errNoArt) {
+		os.WriteFile(p+".missing", nil, 0o644) // remember, so we don't ask again
+	}
+	if err != nil {
 		return "", err
 	}
-	req, _ := http.NewRequest("GET", artURL(file), nil)
+	return p, nil
+}
+
+// download saves an image under path once it has arrived whole.
+func download(url, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	req, _ := http.NewRequest("GET", url, nil)
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := artHTTP.Do(req)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		os.WriteFile(p+".missing", nil, 0o644) // remember, so we don't ask again
-		return "", errNoArt
+		return errNoArt
 	}
-	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" {
-		return "", fmt.Errorf("%s: %s %s", file, resp.Status, resp.Header.Get("Content-Type"))
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "image/") {
+		return fmt.Errorf("%s: %s %s", filepath.Base(path), resp.Status, resp.Header.Get("Content-Type"))
 	}
-	tmp, err := os.CreateTemp(artDir(), ".dl-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".dl-*")
 	if err != nil {
-		return "", err
+		return err
 	}
-	if _, err := io.Copy(tmp, resp.Body); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return "", err
-	}
+	_, err = io.Copy(tmp, resp.Body)
 	tmp.Close()
-	return p, os.Rename(tmp.Name(), p)
+	if err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // syncArt downloads art for every card that doesn't have it yet, politely.

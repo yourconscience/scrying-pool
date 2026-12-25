@@ -3,24 +3,49 @@
 package main
 
 import (
+	_ "embed"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 )
 
-// Card images are full card faces kept in card-images/ (or $SCRY_CARD_IMAGES),
-// which git ignores: they belong to Rio Grande Games. They come from the
-// KingdomCreator repository (github.com/blakevanlan/KingdomCreator, docs/img/cards),
-// named "<set>_<name>.jpg", e.g. "plunder_buriedtreasure.jpg", landscapes with
-// their type, e.g. "plunder_event_avoid.jpg", and second-edition art with "_2nd".
+// Card images are full card faces from the KingdomCreator repository
+// (github.com/blakevanlan/KingdomCreator, docs/img/cards). They belong to Rio Grande
+// Games, so this repo has only the list of the files (cards/images.txt); the app
+// downloads each card when a page first shows it and keeps it on this computer.
+// The files are named "<set>/<set>_<name>.jpg", e.g. "plunder_buriedtreasure.jpg",
+// landscapes with their type, e.g. "plunder_event_avoid.jpg", and second-edition
+// art with "_2nd".
 
+//go:embed cards/images.txt
+var imageList string
+
+// cardImageDir is where the downloaded card images are kept.
 func cardImageDir() string {
 	if d := os.Getenv("SCRY_CARD_IMAGES"); d != "" {
 		return d
 	}
-	return "card-images"
+	base, err := os.UserCacheDir()
+	if err != nil {
+		base = os.TempDir()
+	}
+	return filepath.Join(base, "scrying-pool", "card-images")
+}
+
+// cardImagePath returns the local file of a card's image, downloading it first if needed.
+func cardImagePath(name string) (string, error) {
+	rel, ok := cardImage(name)
+	if !ok {
+		return "", errNoArt
+	}
+	p := filepath.Join(cardImageDir(), filepath.FromSlash(rel))
+	if exists(p) {
+		return p, nil
+	}
+	return p, download(kingdomCreatorImages+rel, p)
 }
 
 var reNotAlnum = regexp.MustCompile(`[^a-z0-9]+`)
@@ -52,12 +77,12 @@ var secondEdition = map[string]bool{
 
 var (
 	imagesOnce sync.Once
-	imageIndex map[string]string // imageKey -> file path
+	imageIndex map[string]string // imageKey -> file in KingdomCreator's folder
 )
 
-// cardImage finds a card's image file.
+// cardImage finds a card's image in the list.
 func cardImage(name string) (string, bool) {
-	imagesOnce.Do(func() { imageIndex = indexCardImages(cardImageDir()) })
+	imagesOnce.Do(func() { imageIndex = indexCardImages(strings.Fields(imageList)) })
 	key := imageKey(name)
 	if a, ok := imageAliases[key]; ok {
 		key = a
@@ -67,23 +92,16 @@ func cardImage(name string) (string, bool) {
 }
 
 // indexCardImages maps each card to its image, preferring second-edition sets and art.
-func indexCardImages(dir string) map[string]string {
+func indexCardImages(files []string) map[string]string {
 	type pick struct {
-		path string
+		file string
 		rank int
 	}
 	best := map[string]pick{}
-	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		ext := strings.ToLower(filepath.Ext(p))
-		if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-			return nil
-		}
-		parts := strings.Split(strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)), "_")
+	for _, f := range files {
+		parts := strings.Split(strings.TrimSuffix(path.Base(f), path.Ext(f)), "_")
 		if len(parts) < 2 {
-			return nil
+			continue
 		}
 		set, rest := parts[0], parts[1:]
 		rank := 0
@@ -94,20 +112,19 @@ func indexCardImages(dir string) map[string]string {
 			rest, rank = rest[:len(rest)-1], rank+1
 		}
 		if len(rest) > 1 && rest[0] == "other" { // tokens and mats
-			return nil
+			continue
 		}
 		if len(rest) > 1 && imageTypes[rest[0]] {
 			rest = rest[1:]
 		}
 		key := imageKey(strings.Join(rest, ""))
 		if b, ok := best[key]; !ok || rank > b.rank {
-			best[key] = pick{p, rank}
+			best[key] = pick{f, rank}
 		}
-		return nil
-	})
+	}
 	out := make(map[string]string, len(best))
 	for k, b := range best {
-		out[k] = b.path
+		out[k] = b.file
 	}
 	return out
 }

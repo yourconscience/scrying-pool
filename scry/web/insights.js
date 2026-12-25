@@ -851,7 +851,7 @@ window.addEventListener("resize", () => {
   }, 150);
 });
 // the charts take their colours from the stylesheet: draw them again when the theme changes
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+for (const [on, event] of [[window.matchMedia("(prefers-color-scheme: dark)"), "change"], [window, "themechange"]]) on.addEventListener(event, () => {
   for (const id of Object.keys(charts)) { charts[id].dispose(); delete charts[id]; }
   if (D) update(true);
 });
