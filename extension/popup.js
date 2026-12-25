@@ -1,7 +1,6 @@
 // The toolbar button: your last game, the other games of that day, and the way to
-// their reviews in the app. While a game is on it shows no reviews: dominion.games
+// their reviews. While a game is on it shows no reviews: dominion.games
 // and the League allow no outside help during a game.
-const APP = "http://127.0.0.1:18765";
 const main = document.getElementById("main");
 const WORD = { 1: ["W", "win", "Won"], 0.5: ["T", "tie", "Tied"], 0: ["L", "loss", "Lost"] };
 
@@ -12,7 +11,7 @@ function el(tag, cls, ...kids) {
   return e;
 }
 const get = async (path) => {
-  const res = await fetch(APP + path);
+  const res = await fetch(path);
   const d = await res.json();
   if (!res.ok) throw new Error(d.error || res.statusText);
   return d;
@@ -20,12 +19,12 @@ const get = async (path) => {
 const vp = (g) => { const [a, b] = g.final || [g.my_vp, g.opp_vp]; return (a < 0 || b < 0 ? `${a} to ${b}` : `${a}–${b}`).replace(/-/g, "−"); };
 const day = (g) => (g.played ? new Date(g.played).toDateString() : g.date);
 
-// Opens the app's page in the tab that already has it, or in a new one.
+// Opens a page of the extension in the tab that already has it, or in a new one.
 async function open(hash) {
-  const url = `${APP}/#${hash}`;
-  const [tab] = await chrome.tabs.query({ url: APP + "/*" });
+  const url = chrome.runtime.getURL("index.html") + "#" + hash;
+  const [tab] = (await chrome.runtime.getContexts({ contextTypes: ["TAB"] })).filter((c) => /\/(index\.html)?(#|$)/.test(c.documentUrl));
   if (tab) {
-    await chrome.tabs.update(tab.id, { url, active: true });
+    await chrome.tabs.update(tab.tabId, { url, active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
   } else await chrome.tabs.create({ url });
   window.close();
@@ -48,21 +47,19 @@ async function show() {
     main.replaceChildren(el("p", "", "Game in progress."), el("p", "muted", "The review is here when it ends."));
     return;
   }
-  await chrome.runtime.sendMessage({ type: "flush" });
-  const { queue = {} } = await chrome.storage.local.get("queue");
-  const left = Object.values(queue), error = (left.find((q) => q.error) || {}).error;
+  const recent = await get("/api/recent").catch(() => ({ games: [] })); // no tables yet: no games either
+  chrome.runtime.sendMessage({ type: "seen" });
+  const left = (await store.entries("inbox")).filter(([key]) => key !== "client"), error = (left.find(([, item]) => item.error) || [0, {}])[1].error;
   const waiting = document.getElementById("waiting");
   waiting.hidden = !left.length;
-  waiting.textContent = `${left.length} finished ${left.length === 1 ? "game waits" : "games wait"} for the app${error ? ": " + error : "."}`;
-
-  let recent, report;
-  try {
-    [recent, report] = await Promise.all([get("/api/recent"), get("/api/report?last=1")]);
-  } catch (e) {
-    main.replaceChildren(el("p", "", e instanceof TypeError ? "Scrying Pool isn't running on this computer." : e.message));
-    if (e instanceof TypeError) main.append(el("p", "muted", "Start it with ", el("code", "", "scry web"), ". Games you finish meanwhile are kept."));
+  waiting.textContent = `${left.length} finished ${left.length === 1 ? "game isn't" : "games aren't"} read yet${error ? ": " + error : "."}`;
+  const all = el("button", "all", "All games");
+  all.addEventListener("click", () => open(""));
+  if (!recent.games.length) {
+    main.replaceChildren(el("p", "", "No games yet."), el("p", "muted", "Open or reload dominion.games and finish a game, or load your latest from the games page."), all);
     return;
   }
+  const report = await get("/api/report?last=1");
   const g = report.games[0], today = recent.games.filter((x) => day(x) === day(g));
   const card = el("button", "last", el("b", "", `${WORD[g.result][2]} ${vp(g)} against ${g.opponent}${g.resigned ? (g.resigned === g.opponent ? ", who resigned" : ", you resigned") : ""}`));
   if (g.view) {
@@ -79,8 +76,6 @@ async function show() {
       return b;
     })));
   }
-  const all = el("button", "all", "All games");
-  all.addEventListener("click", () => open(""));
   main.append(all);
 }
-show();
+show().catch((e) => main.replaceChildren(el("p", "", e.message)));

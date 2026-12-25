@@ -2,8 +2,9 @@
 // world) because what it reads lives in the client's own objects. When the server says a
 // game finished (tableService.gameResult, set on GAME_FINISHED), it reads the game's log,
 // the score screen, the kingdom and each player's final score, in the shape the capture
-// script exports for `scry import` (scry/web/capture.js), and hands it to relay.js. Once per
-// page it also hands over the client's tables. It only reads the page.
+// script exports (scry/web/capture.js), and hands it to relay.js. Once per page it also
+// hands over the client's tables. It only reads the page; loading an old game, when you ask
+// for it, is the capture script's.
 //
 // The log comes from the client's log model (the rendered line of every entry), which
 // outlives the log panel; a copy of the panel taken every tick while the game runs is the
@@ -35,7 +36,7 @@
   };
 
   // The client's log templates and card tables, which scry reads the logs with. They
-  // belong to 2nd Shuffle, so the app takes them from your own client.
+  // belong to 2nd Shuffle, so scry takes them from your own client.
   const tables = () => {
     const E = window.EnglishLogEntries, N = window.LogEntryNames;
     if (!E || !N || !window.EnglishCardNames || !window.CardNames) return null;
@@ -172,4 +173,18 @@
   };
 
   setInterval(check, 2000);
+
+  // The engine's calls to the capture script (capture.js), through relay.js.
+  window.addEventListener("message", async (e) => {
+    if (e.source !== window || !e.data || !e.data.scryCall) return;
+    const { scryCall, method, args } = e.data;
+    let result;
+    try {
+      const v = await window.scryCapture[method](...args);
+      result = { ok: v === undefined ? null : v };
+    } catch (err) {
+      result = { error: String((err && err.message) || err) };
+    }
+    window.postMessage({ scryAnswer: scryCall, result }, location.origin);
+  });
 })();

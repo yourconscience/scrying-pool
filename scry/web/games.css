@@ -9,7 +9,9 @@
 .g-start ol { padding-left: 1.4em; line-height: 1.6; }
 .g-start li { margin: 10px 0; }
 .g-start .done::after { content: " Done."; color: var(--up); font-weight: 600; }
-.g-start:not([hidden]) + .g-main { display: none; }
+.g-start:not([hidden]) { padding-bottom: 0; }
+.g-start:not([hidden]) + .g-main { display: block; max-width: 640px; margin-left: 0; }
+.g-start:not([hidden]) + .g-main :is(.g-find, .g-sum, .g-review) { display: none; }
 .g-find { display: flex; gap: 8px; }
 .g-find input { flex: 1; min-width: 0; min-height: 44px; }
 .g-find select { min-height: 44px; }
@@ -19,6 +21,9 @@
 .g-new summary { display: flex; align-items: center; min-height: 44px; margin: 0; color: var(--muted); font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 .g-new p { margin: 0 0 8px; }
 .g-new textarea { margin-bottom: 8px; border-radius: 8px; border-color: var(--axis); font: inherit; font-size: 16px; }
+.g-new a, .g-new label { display: flex; font-weight: 400; align-items: center; gap: 8px; min-height: 44px; }
+.g-new .file { flex-wrap: wrap; }
+.g-new input[type="file"] { max-width: 100%; font: inherit; font-size: 14px; }
 .ins .g-new button { min-height: 44px; width: 100%; border: 1px solid var(--axis); background: transparent; color: var(--ink); border-radius: 10px; }
 .ins .g-new button:hover { background: var(--hover); }
 .ins .g-new button:disabled { opacity: 0.6; cursor: progress; }

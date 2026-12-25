@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -310,6 +311,15 @@ func main() {
 			}
 		}
 		err = buildSite(dir, ps, *data)
+	case "images": // for tools/buildextension
+		fs.Parse(args)
+		cardImage("") // reads the list
+		cards := maps.Clone(imageIndex)
+		for alias := range imageAliases {
+			cards[alias], _ = cardImage(alias)
+		}
+		b, _ := json.Marshal(map[string]any{"base": kingdomCreatorImages, "cards": cards})
+		err = emit(*out, string(b)+"\n")
 	case "check":
 		priorFlag := fs.String("prior", "", "also compare final VP with a saved DomBot !prior list (JSON)")
 		fs.Parse(args)

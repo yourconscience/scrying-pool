@@ -1,9 +1,8 @@
-//go:build !js
+//go:build !js || engine
 
 package main
 
 import (
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -147,7 +146,7 @@ func loadGameView(client *cartographer.Client, dir, id string) (*gameView, error
 			c = Card{Name: cc.Name, Kind: "other", Types: cc.Types, Cost: strconv.Itoa(cc.Coin), Potion: cc.Potion, Debt: cc.Debt, Set: cc.Expansion}
 		}
 		if _, ok := cardImage(name); ok {
-			c.Image = "/card-image/" + url.PathEscape(name)
+			c.Image = cardImageLink(name)
 		}
 		v.Cards[name] = c
 	}

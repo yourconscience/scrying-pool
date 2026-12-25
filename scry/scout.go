@@ -1,21 +1,17 @@
-//go:build !js
+//go:build !js || engine
 
 package main
 
 import (
-	"bufio"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/yourconscience/scrying-pool/scry/internal/advisor"
@@ -78,27 +74,18 @@ const scoutList = 100
 // are saved in dir: some games don't load (the server can't, or a player was
 // AFK), and older ones take their place.
 func scoutFetch(player, dir string, n, minTurns int, budget time.Duration) error {
-	t, done, err := captureTab("scout")
+	t, done, err := captureTab()
 	if err != nil {
 		return err
 	}
 	defer done()
-	name, _ := json.Marshal(player)
-	out, err := t.page(fmt.Sprintf("return await window.scryCapture.scout(%s, %d);", name, scoutList), 2*time.Minute)
-	if err != nil {
-		return err
-	}
 	var d scoutData
-	if err := json.Unmarshal(out, &d); err != nil {
+	if err := t.call(&d, 2*time.Minute, "scout", player, scoutList); err != nil {
 		return err
 	}
 	if d.Player != d.Me { // your own summary, from your profile
-		me, _ := json.Marshal(d.Me)
-		if out, err = t.page(fmt.Sprintf("return await window.scryCapture.scout(%s, 0);", me), 2*time.Minute); err != nil {
-			return err
-		}
 		var mine scoutData
-		if err := json.Unmarshal(out, &mine); err != nil {
+		if err := t.call(&mine, 2*time.Minute, "scout", d.Me, 0); err != nil {
 			return err
 		}
 		d.MySummary = mine.Summary
@@ -123,7 +110,7 @@ func scoutFetch(player, dir string, n, minTurns int, budget time.Duration) error
 				tried[g.ID] = true
 			}
 		}
-		fmt.Fprintf(os.Stderr, "%s: %d latest games against people listed, %d saved, loading %d more\n", d.Player, len(d.Games), have, len(todo))
+		fmt.Fprintf(progress, "%s: %d latest games against people listed, %d saved, loading %d more\n", d.Player, len(d.Games), have, len(todo))
 		left := budget - time.Since(start)
 		if len(todo) == 0 || left <= 0 {
 			return nil
@@ -136,7 +123,11 @@ func scoutFetch(player, dir string, n, minTurns int, budget time.Duration) error
 
 // isSaved reports whether the game is saved in dir. saveGame writes the score last.
 func isSaved(dir, id string) bool {
-	_, err := os.Stat(filepath.Join(dir, id+".score.txt"))
+	return exists(filepath.Join(dir, id+".score.txt"))
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
 	return err == nil
 }
 
@@ -169,86 +160,6 @@ func scouted(dir string) []scoutedPlayer {
 	return out
 }
 
-// scoutRun is the Scout page's run of `scry scout`. There's one at a time, as
-// it drives the one dominion.games tab.
-type scoutRun struct {
-	Player  string   `json:"player"`
-	Started string   `json:"started"`
-	Running bool     `json:"running"`
-	Log     []string `json:"log"`
-	Error   string   `json:"error,omitempty"`
-}
-
-var (
-	scoutMu  sync.Mutex
-	scoutNow = scoutRun{Log: []string{}}
-	// startMu lets one page start a run at a time, so that a Scout run and a
-	// Games page run can't both take the tab.
-	startMu sync.Mutex
-)
-
-// startScout runs `scry scout` in a process of its own for the Scout page and
-// keeps its output. The report goes next to the fetch, as scout-<player>.md.
-func startScout(player, dir string, n int) error {
-	startMu.Lock()
-	defer startMu.Unlock()
-	if loadStatus().Running {
-		return errors.New("the Games page is loading games")
-	}
-	scoutMu.Lock()
-	defer scoutMu.Unlock()
-	if scoutNow.Running {
-		return fmt.Errorf("already scouting %s", scoutNow.Player)
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	md := strings.TrimSuffix(scoutFile(dir, player), ".json") + ".md"
-	// scry's own binary, without a shell; the name can't be read as a flag after "--"
-	cmd := exec.Command(exe, "scout", "-dir", dir, "-n", strconv.Itoa(n), "-o", md, "--", player) // nosemgrep: go.lang.security.audit.dangerous-exec-command
-	r, w, err := os.Pipe()
-	if err != nil {
-		return err
-	}
-	cmd.Stdout, cmd.Stderr = w, w
-	err = cmd.Start()
-	w.Close()
-	if err != nil {
-		r.Close()
-		return err
-	}
-	scoutNow = scoutRun{Player: player, Started: time.Now().Format(time.RFC3339), Running: true, Log: []string{}}
-	go func() {
-		defer r.Close()
-		for sc := bufio.NewScanner(r); sc.Scan(); {
-			scoutMu.Lock()
-			scoutNow.Log = append(scoutNow.Log, sc.Text())
-			scoutMu.Unlock()
-		}
-		err := cmd.Wait()
-		scoutMu.Lock()
-		defer scoutMu.Unlock()
-		scoutNow.Running = false
-		if err != nil {
-			scoutNow.Error = err.Error()
-			if k := len(scoutNow.Log); k > 0 && strings.HasPrefix(scoutNow.Log[k-1], "scry: ") {
-				scoutNow.Error = strings.TrimPrefix(scoutNow.Log[k-1], "scry: ")
-			}
-		}
-	}()
-	return nil
-}
-
-// scoutStatus is the Scout page's latest run.
-func scoutStatus() scoutRun {
-	scoutMu.Lock()
-	defer scoutMu.Unlock()
-	s := scoutNow
-	s.Log = slices.Clone(s.Log)
-	return s
-}
-
 // scoutReport is what scout writes as JSON.
 type scoutReport struct {
 	Data       *scoutData          `json:"dominion_games,omitempty"`
@@ -264,10 +175,11 @@ func scout(player, me, dir string, n int, asJSON bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	account, profiles, features, err := advisor.Corpus(client, dir)
+	c, err := corpusOf(client, dir)
 	if err != nil {
 		return "", err
 	}
+	account, profiles, features := c.account, c.profiles, c.features
 	var data *scoutData
 	if b, err := os.ReadFile(scoutFile(dir, player)); err == nil {
 		data = &scoutData{}
@@ -557,4 +469,29 @@ func (r *scoutReport) notes() []string {
 		texts[i] = n.text
 	}
 	return texts
+}
+
+// siteDays is how far back the published profiles go.
+const siteDays = 90
+
+// lastDays keeps the games played within days before today.
+func lastDays(games []*advisor.Features, days int) []*advisor.Features {
+	from := time.Now().AddDate(0, 0, -days).Truncate(24 * time.Hour)
+	var out []*advisor.Features
+	for _, g := range games {
+		if d, err := time.Parse("2006-Jan-02", g.Date); err == nil && !d.Before(from) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+var reSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slug(name string) string {
+	s := strings.Trim(reSlug.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if s == "" {
+		s = "player"
+	}
+	return s
 }

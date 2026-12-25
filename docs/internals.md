@@ -6,12 +6,13 @@ For developers: the modules, how logs are read, how the statistics are made, the
 
 Everything the app needs lives in `scry/`; `go install github.com/yourconscience/scrying-pool/scry@latest` builds it.
 
-- `scry/`: the `scry` command, its web server and the match-notes formatter (also built to WebAssembly for the hosted notes page).
+- `scry/`: the `scry` command and its web server. Two parts are also built to WebAssembly: the match-notes formatter for the hosted notes page (`wasm.go`), and the whole API for the extension (`engine.go`, with the build tag `engine`).
 - `scry/internal/cartographer/`: reads dominion.games logs and replays games.
 - `scry/internal/advisor/`: per-game features and profile statistics.
-- `scry/web/`: the pages, styles and scripts, embedded into `scry`.
+- `scry/web/`: the pages, styles and scripts, for `scry web` and the extension.
+- `extension/`: the rest of the browser extension. See [The extension](#the-extension).
 - `scry/cards/`, `scry/sample/`: the card table and the demo match, embedded too. `scry/testdata/logs/`: 10 games for the tests.
-- `tools/buildsite/`: builds the hosted site: the Games and Stats pages from `site-data/` and the Match notes page. `tools/carddb/`: regenerates the card table.
+- `tools/buildextension/`: builds the extension into `dist/extension` and `dist/scrying-pool.zip`. `tools/buildsite/`: builds the hosted site: the Games and Stats pages from `site-data/` and the Match notes page. `tools/carddb/`: regenerates the card table.
 - `site-data/`: the profiles published on the live page.
 
 ## Modules
@@ -22,9 +23,20 @@ Everything the app needs lives in `scry/`; `go install github.com/yourconscience
 | **Cartographer** | `scry/internal/cartographer/` | Reads every log line with the client's own templates and replays the game: each player's deck, zones and tokens after every turn, the Supply piles, the trash and the VP. Checked against score screens and DomBot's final scores. |
 | **Analysis page** | `scry/web/analyze.*`, `scry/analyze.go` | `scry web` shows a saved game: VP, $ and deck-size charts, a turn slider, each turn's log with cards marked by type, every player's zones after the turn, the Supply and the final decks. |
 | **Advisor** | `scry/internal/advisor/`, `scry/web/insights.*` | `scry web`'s **Stats** page: for any player with 20+ saved games, what moves their win rate (kingdom roles, openings, endings; going first is in the summary), form over the last 30 games, $ per turn, first Province, endings, openings and kingdom cards (with their art), with 80% ranges and a few plain-language takeaways; a second player can be shown next to them. `scry features` writes the per-game table as CSV, `scry db` an SQLite database, `scry site` a static copy of the page. |
-| **Games** | `scry/games.go`, `scry/web/index.html`, `scry/web/games.*`, `extension/` | The start page: every saved game by day and match, with the review of each. `scry games` writes the same report on your N latest games, a player's or the games you name. The extension saves each game as it ends and opens its review. See [Match reports](match-report.md). |
+| **Games** | `scry/games.go`, `scry/web/index.html`, `scry/web/games.*`, `extension/` | The start page: every saved game by day and match, with the review of each. `scry games` writes the same report on your N latest games, a player's or the games you name. The extension saves each game as it ends. See [Match reports](match-report.md). |
 | **League** | `scry/league.go` | `scry league`: a division's DomBot `!match` replies as one table, each player's saved games read through the match report. See [League review](league.md). |
 | **Match notes** | `scry/web/notes.html`, `scry/notes.go` | Turns a match's spectator chat into readable notes split by game, with each game's kingdom and result from [DomBot](http://dominionleague.org/player-guide). |
+
+## The extension
+
+`go run ./tools/buildextension` builds it; load `dist/extension` in `chrome://extensions` with **Load unpacked**. A tag `vX.Y.Z` that matches the manifest's version publishes `scrying-pool.zip` as a release.
+
+It's the same app with no server: the pages of `scry/web` ask `/api/...` as they do of `scry web`, and scry itself, compiled to WebAssembly, answers inside the browser.
+
+- **On dominion.games:** `page.js` reads each finished game and the client's tables from the page. `capture.js`, the script `scry` also uses, replays old games when you ask for them. `relay.js` carries messages between the two and the extension.
+- **`background.js`** keeps finished games in the `inbox` of the extension's IndexedDB database (`store.js`) until the engine takes them, and answers `/card-image/...` with the card's picture, from the browser's cache after the first time.
+- **`engine.js`** is a shared worker, one for all open pages: it runs `engine.wasm` on a file system kept in the same database (`fs.js`), so the Go code reads and writes the games folder as it does on a disk. The worker can't reach the browser's tabs, so when a run needs the dominion.games tab, the page that asked last passes the call on (`bridge.js`, `scry/tab.go`).
+- **What reading costs:** 871 games took 23 seconds the first time (2026-12-25, M4). The engine keeps each game's digest (`advisor.Digest`), so after that the list opens in under 0.1 s and a new game costs about 25 ms.
 
 ## Cartographer: how logs are read
 
@@ -111,7 +123,7 @@ scry cards sync                                       # download all card art th
 - **Client tables** (log templates, card names and types) come from your own dominion.games client through the extension and stay in `<user config>/scrying-pool/client`. `SCRY_CLIENT` points to another file.
 - **Saved games** live in `<user config>/scrying-pool/games`: `<id>.log`, `<id>.score.txt` (with the row, the original players and the loaded decision) and, when the bot played on, `<id>.bot.log`.
 - **Card facts:** `scry/cards/cards.json` lists 819 cards with names, types, costs and sets. It comes from [dominiontabs](https://github.com/sumpfork/dominiontabs) (MIT); regenerate it with `go run ./tools/carddb`. Card text isn't included.
-- **Card images** (full card faces) are the English images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator) (`docs/img/cards`, 1,010 files). The repo has only the list of the files (`scry/cards/images.txt`). The local app downloads a card the first time a page shows it and keeps it in your user cache folder (`~/Library/Caches/scrying-pool/card-images` on macOS; `SCRY_CARD_IMAGES` overrides it). Both the app and the static site read them at one fixed commit (`kingdomCreatorImages` in `site.go`). To take newer images, change the commit and the list together:
+- **Card images** (full card faces) are the English images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator) (`docs/img/cards`, 1,010 files). The repo has only the list of the files (`scry/cards/images.txt`). `scry web` downloads a card the first time a page shows it and keeps it in your user cache folder (`~/Library/Caches/scrying-pool/card-images` on macOS; `SCRY_CARD_IMAGES` overrides it). Both the app and the static site read them at one fixed commit (`kingdomCreatorImages` in `site.go`). To take newer images, change the commit and the list together:
 
   ```bash
   gh api 'repos/blakevanlan/KingdomCreator/git/trees/COMMIT?recursive=1' \
@@ -125,5 +137,6 @@ scry cards sync                                       # download all card art th
 
 - `scry web` listens on `127.0.0.1` by default.
 - `/api/format` refuses cross-origin requests.
+- The extension runs only scripts of its own: the build puts ECharts and marked beside the pages after checking their integrity hashes. It asks for `dominion.games` and storage; sending games to `scry web` is a permission you give on the Games page.
 - `/api/games` and `/api/client` also accept posts from browser extensions and `https://dominion.games`, so the extension and the capture script can deliver games and client tables. They only save a game log under its numeric ID and tables under their version.
 - Markdown is rendered in the browser with [marked](https://github.com/markedjs/marked) 18.0.14 from jsDelivr, pinned with a subresource integrity hash.

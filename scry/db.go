@@ -103,9 +103,12 @@ func buildDB(path, dir string) error {
 	js := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	nGames, nRows := 0, 0
 	for _, s := range saved {
-		fs := advisor.GameFeatures(client, s, profiles)
+		fs := advisor.GameFeatures(client, s)
 		if len(fs) != 2 {
 			continue
+		}
+		for _, f := range fs {
+			f.SetRoles(client, profiles)
 		}
 		first, second := fs[0], fs[1]
 		if second.First {

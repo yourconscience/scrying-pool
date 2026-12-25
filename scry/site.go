@@ -7,9 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
-	"time"
 
 	"github.com/yourconscience/scrying-pool/scry/internal/advisor"
 )
@@ -129,21 +127,6 @@ func makeProfiles(dir string, players []string) (int, error) {
 	return len(list.Players), os.WriteFile(filepath.Join(dir, "players.json"), b, 0o644)
 }
 
-// siteDays is how far back the published profiles go.
-const siteDays = 90
-
-// lastDays keeps the games played within days before today.
-func lastDays(games []*advisor.Features, days int) []*advisor.Features {
-	from := time.Now().AddDate(0, 0, -days).Truncate(24 * time.Hour)
-	var out []*advisor.Features
-	for _, g := range games {
-		if d, err := time.Parse("2006-Jan-02", g.Date); err == nil && !d.Before(from) {
-			out = append(out, g)
-		}
-	}
-	return out
-}
-
 // siteGames copies the games for the static page, which filters and counts them
 // itself: without the opponent, the game's id, when exactly it was played and
 // what the page doesn't use; $ per turn only for the turns it shows.
@@ -183,18 +166,4 @@ func copyProfiles(src, dir string) (int, error) {
 		}
 	}
 	return len(list.Players), nil
-}
-
-// kingdomCreatorImages is where the files in cards/images.txt are, pinned to the
-// commit of the list.
-const kingdomCreatorImages = "https://raw.githubusercontent.com/blakevanlan/KingdomCreator/d9a802db2e41d52786eaa02097279cbf1b64c778/docs/img/cards/"
-
-var reSlug = regexp.MustCompile(`[^a-z0-9]+`)
-
-func slug(name string) string {
-	s := strings.Trim(reSlug.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if s == "" {
-		s = "player"
-	}
-	return s
 }

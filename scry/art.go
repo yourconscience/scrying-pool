@@ -159,7 +159,27 @@ func syncArt(kinds map[string]bool) error {
 	return nil
 }
 
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
+// cardImageDir is where the downloaded card images are kept.
+func cardImageDir() string {
+	if d := os.Getenv("SCRY_CARD_IMAGES"); d != "" {
+		return d
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		base = os.TempDir()
+	}
+	return filepath.Join(base, "scrying-pool", "card-images")
+}
+
+// cardImagePath returns the local file of a card's image, downloading it first if needed.
+func cardImagePath(name string) (string, error) {
+	rel, ok := cardImage(name)
+	if !ok {
+		return "", errNoArt
+	}
+	p := filepath.Join(cardImageDir(), filepath.FromSlash(rel))
+	if exists(p) {
+		return p, nil
+	}
+	return p, download(kingdomCreatorImages+rel, p)
 }

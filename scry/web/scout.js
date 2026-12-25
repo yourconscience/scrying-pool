@@ -1,4 +1,4 @@
-// Scout page (local app only): runs `scry scout` for a player through /api/scout,
+// Scout page (not on the hosted site): loads a player's games through /api/scout,
 // shows its progress, lists the players scouted before and shows a player's
 // report, which the app makes from the saved games as Markdown.
 "use strict";
@@ -115,7 +115,7 @@ function showList(players) {
   const list = $("list");
   list.replaceChildren();
   $("list-note").textContent = players.length
-    ? "Each fetch is kept in the games folder; a report is made again from the saved games."
+    ? "Each fetch is kept with your games; a report is made again from the saved games."
     : "No one yet: type a name above.";
   for (const p of players) {
     const b = el("button", "pick");

@@ -1,4 +1,4 @@
-# Tests every pull request and builds the hosted site (Profiles from site-data/
+# Tests every pull request, builds the extension and the hosted site (Profiles from site-data/
 # and Match notes); on main, also publishes it to GitHub Pages.
 #
 # Tests that need the dominion.games client tables or saved games skip here:
@@ -29,28 +29,7 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go run ./tools/buildsite -o _site
-
-  # Apart from test, so a long queue for a Mac doesn't hold up the site.
-  systems:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: go test ./...
-      - name: The program starts and answers
-        run: |
-          go build -o "$RUNNER_TEMP/scry.exe" ./scry
-          "$RUNNER_TEMP/scry.exe" &
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:18765/ | grep -q "Scrying Pool"
+      - run: go run ./tools/buildextension
 
   publish:
     needs: test
