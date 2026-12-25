@@ -35,7 +35,7 @@
     // replay of the original decisions stalls, and it sends nothing for minutes or for good.
     startTimeoutMs: 2 * 60 * 1000,
     offlineWaitMs: 15 * 60 * 1000, // how long to wait for the client to come back after a logout or disconnect
-    server: null, // e.g. "http://127.0.0.1:8765": post each captured game to scry web
+    server: null, // e.g. "http://127.0.0.1:18765": post each captured game to scry web
     results: {}, // id, or id+other for mode "other" -> {id, status: "ok"|"short"|"kingdom"|"server"|"error", record?, kingdom?, error?, at, exported?, delivered?}
     meta: {}, // id -> what a profile said about the game: {time, rated, players, levels, scores, row}
     queue: [], // [{id, mode: "full"|"kingdom"}]

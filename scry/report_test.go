@@ -116,7 +116,7 @@ func TestChatIsEscaped(t *testing.T) {
 func TestWebFormatAndCSRF(t *testing.T) {
 	h := newHandler()
 	post := func(origin, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", "http://127.0.0.1:8765/api/format", strings.NewReader(body))
+		r := httptest.NewRequest("POST", "http://127.0.0.1:18765/api/format", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		if origin != "" {
 			r.Header.Set("Origin", origin)
@@ -126,7 +126,7 @@ func TestWebFormatAndCSRF(t *testing.T) {
 		return w
 	}
 	body := `{"chat":"Match: A 1, B 0","dombot":""}`
-	if w := post("http://127.0.0.1:8765", body); w.Code != 200 || !strings.Contains(w.Body.String(), `"source":"none"`) {
+	if w := post("http://127.0.0.1:18765", body); w.Code != 200 || !strings.Contains(w.Body.String(), `"source":"none"`) {
 		t.Fatalf("same-origin: %d %s", w.Code, w.Body)
 	}
 	if w := post("https://evil.example", body); w.Code != http.StatusForbidden {
@@ -157,7 +157,7 @@ func TestWebGames(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	h := newHandler()
 	call := func(method, path, origin, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, "http://127.0.0.1:8765"+path, strings.NewReader(body))
+		r := httptest.NewRequest(method, "http://127.0.0.1:18765"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "text/plain")
 		if origin != "" {
 			r.Header.Set("Origin", origin)

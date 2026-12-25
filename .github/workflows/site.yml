@@ -50,7 +50,7 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/scry.exe" ./scry
           "$RUNNER_TEMP/scry.exe" &
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/ | grep -q "Scrying Pool"
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:18765/ | grep -q "Scrying Pool"
 
   publish:
     needs: test

@@ -1,7 +1,7 @@
 // Scrying Pool extension: hands each finished game to the app on this computer
 // (scry web). A game the app didn't take waits here, in "queue", and goes out with
 // the next game, when the browser starts or when the button is pressed.
-const APP = "http://127.0.0.1:8765";
+const APP = "http://127.0.0.1:18765";
 
 const badge = (n) => {
   chrome.action.setBadgeBackgroundColor({ color: "#8a6100" });

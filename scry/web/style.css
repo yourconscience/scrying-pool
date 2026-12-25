@@ -57,14 +57,15 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { scrollbar-gutter: stable; } /* pages with and without a scrollbar keep the menu in one place */
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
   font: 16px/1.5 var(--body);
 }
-/* every page: the same 1180px column as the navigation and the footer */
-header, main { max-width: 1180px; margin: 0 auto; padding-inline: 16px; }
+/* every page: the same column as the navigation and the footer */
+header, main { max-width: 1360px; margin: 0 auto; padding-inline: 16px; }
 header { padding-block: 32px 8px; }
 h1, article h1, article h2 { font-family: var(--display); font-weight: 700; letter-spacing: 0.02em; text-wrap: balance; }
 header h1 { margin: 0 0 4px; font-size: 2rem; }
@@ -222,13 +223,19 @@ article li > strong:first-child { color: var(--treasure); }
   gap: 4px 18px;
   flex-wrap: wrap;
   align-items: baseline;
-  max-width: 1180px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 14px 16px 0;
+  font: 16.5px/1.5 Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .top a { color: var(--muted); text-decoration: none; }
 .top a:hover, .top a[aria-current="page"] { color: var(--ink); }
 .top .brand { font-family: var(--display); font-weight: 700; color: var(--ink); margin-right: auto; letter-spacing: 0.03em; }
+@media (max-width: 860px) {
+  .top { gap: 0 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); font-size: 15.5px; }
+  .top a { min-height: 44px; display: inline-flex; align-items: center; }
+  .top .brand { display: none; }
+}
 
 /* Landing page */
 .hero { max-width: 1180px; margin: 0 auto; padding: 48px 16px 24px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; }
@@ -253,7 +260,7 @@ article li > strong:first-child { color: var(--treasure); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--victory); animation: pulse 1.4s ease-in-out infinite; flex: none; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
-.site-foot { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; color: var(--muted); font-size: 0.9rem; }
+.site-foot { max-width: 1360px; margin: 0 auto; padding: 24px 16px 48px; color: var(--muted); font-size: 0.9rem; }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; padding-top: 28px; }
   .hero svg { max-width: 420px; }

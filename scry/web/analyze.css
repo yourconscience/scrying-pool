@@ -1,5 +1,5 @@
 /* Analysis page: a wide two-column layout on desktop, one column on a phone. */
-main.wide { max-width: 1180px; margin: 0 auto; padding: 8px 16px 64px; }
+main.wide { max-width: 1360px; margin: 0 auto; padding: 8px 16px 64px; }
 .panel {
   background: var(--panel);
   border: 1px solid var(--rule);

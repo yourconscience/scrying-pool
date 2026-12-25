@@ -50,11 +50,11 @@ For an unattended run (overnight):
 - On 2026-10-11 the server closed the connection after about 230 kingdom-only games ("Server connection was closed or could not be established."). Retry led to the login page, so the run waits for you to log in again; then paste the script and call `resume()`.
 - In a hidden tab each game took about a minute while the waits inside it took seconds, which matches Chrome's throttling of chained timers in hidden tabs (at most one wake-up a minute). The script now waits on a worker's timers, and a kingdom-only game takes about 10 seconds.
 - The machine must not sleep (on macOS, `caffeinate -i` or an app like Amphetamine keeps it awake). Captures can run in a hidden tab.
-- With `scryCapture.server = "http://127.0.0.1:8765"`, each game is posted to a `scry web` on the same machine as soon as it's captured. The browser may first ask whether dominion.games may connect to apps on the device.
+- With `scryCapture.server = "http://127.0.0.1:18765"`, each game is posted to a `scry web` on the same machine as soon as it's captured. The browser may first ask whether dominion.games may connect to apps on the device.
 
 ## Older games on a Mac
 
-On the Games page, **Missing a game?** loads your 25 latest rated games that aren't saved, and any others by number. It runs `scry games`, which drives the dominion.games tab as described below. On Windows and Linux, use the script above and set `scryCapture.server = "http://127.0.0.1:8765"` before `run`: each game then goes straight to the app, without steps 3 and 4.
+On the Games page, **Missing a game?** loads your 25 latest rated games that aren't saved, and any others by number. It runs `scry games`, which drives the dominion.games tab as described below. On Windows and Linux, use the script above and set `scryCapture.server = "http://127.0.0.1:18765"` before `run`: each game then goes straight to the app, without steps 3 and 4.
 
 ## Every day on a Mac
 
@@ -85,10 +85,10 @@ scry web -host mac.example.ts.net
 ```
 
 ```bash
-tailscale serve --bg --https=8765 http://127.0.0.1:8765
+tailscale serve --bg --https=18765 http://127.0.0.1:18765
 ```
 
-Then open `https://mac.example.ts.net:8765`.
+Then open `https://mac.example.ts.net:18765`.
 
 ## Scouting an opponent
 
