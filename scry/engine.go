@@ -163,11 +163,11 @@ func scoutInTab(log io.Writer, player, dir string, n int) error {
 	return scoutFetch(player, dir, n, 3, time.Hour)
 }
 
-// The digests of the saved games are kept between sessions, for this build and
-// these client tables.
+// The digests of the saved games are kept between sessions, for this build.
 type digestFile struct {
-	Key   string                     `json:"key"`
-	Games map[string]*advisor.Digest `json:"games"`
+	Build  string                     `json:"build"`
+	Client string                     `json:"client"` // the version of the client tables
+	Games  map[string]*advisor.Digest `json:"games"`
 }
 
 func digestPath() (path string) {
@@ -175,20 +175,19 @@ func digestPath() (path string) {
 	return filepath.Join(dir, "scrying-pool", "digests.json")
 }
 
-func digestKey(client *cartographer.Client) string {
-	return os.Getenv("SCRY_BUILD") + " " + client.Version
-}
-
 func storedDigests(client *cartographer.Client) map[string]*advisor.Digest {
 	var f digestFile
-	if b, err := os.ReadFile(digestPath()); err != nil || json.Unmarshal(b, &f) != nil || f.Key != digestKey(client) {
+	if b, err := os.ReadFile(digestPath()); err != nil || json.Unmarshal(b, &f) != nil || f.Build != os.Getenv("SCRY_BUILD") {
 		return nil
+	}
+	if f.Client != client.Version {
+		return readDigests(f.Games)
 	}
 	return f.Games
 }
 
 func storeDigests(client *cartographer.Client, games map[string]*advisor.Digest) {
-	if b, err := json.Marshal(digestFile{digestKey(client), games}); err == nil {
+	if b, err := json.Marshal(digestFile{os.Getenv("SCRY_BUILD"), client.Version, games}); err == nil {
 		os.WriteFile(digestPath(), b, 0o644)
 	}
 }

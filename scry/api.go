@@ -630,11 +630,11 @@ func loadCorpus() (*corpus, error) {
 func corpusOf(client *cartographer.Client, dir string) (*corpus, error) {
 	corpusMu.Lock()
 	defer corpusMu.Unlock()
-	have := map[string]*advisor.Digest{}
-	if c := corpusCache; c != nil && c.client == client {
-		have = c.games
-	} else if c == nil {
+	var have map[string]*advisor.Digest
+	if c := corpusCache; c == nil {
 		have = storedDigests(client)
+	} else if have = c.games; c.client != client {
+		have = readDigests(have)
 	}
 	games, changed, err := advisor.Digests(client, dir, have)
 	if err != nil {
@@ -649,6 +649,14 @@ func corpusOf(client *cartographer.Client, dir string) (*corpus, error) {
 		storeDigests(client, games)
 	}
 	return corpusCache, nil
+}
+
+// readDigests drops the games that couldn't be read. New client tables may read
+// them; the others stay as they are, as dominion.games changes its client often.
+func readDigests(games map[string]*advisor.Digest) map[string]*advisor.Digest {
+	out := maps.Clone(games)
+	maps.DeleteFunc(out, func(_ string, d *advisor.Digest) bool { return d.Account == "" })
+	return out
 }
 
 // insights summarizes one player's saved games (default: the account that
