@@ -77,6 +77,13 @@ type captureOpts struct {
 	Alone bool   `json:"alone"`
 }
 
+// stopLoading, when set, is asked between polls whether the run should stop after
+// the game it's on; stopped says that it did.
+var (
+	stopLoading func() bool
+	stopped     bool
+)
+
 // captureGames loads games in the tab with the capture script and imports the
 // ones it saved into dir. Their metas (date, scores, levels) should be noted in
 // the tab already.
@@ -143,6 +150,11 @@ func captureGames(t tab, todo []string, dir string, minTurns int, budget time.Du
 		}
 		if !status.Running {
 			break
+		}
+		if !stopped && stopLoading != nil && stopLoading() {
+			stopped = true
+			fmt.Fprintln(progress, "you're back: stopping after this game")
+			t.call(nil, time.Minute, "stop")
 		}
 		if time.Since(t0) > budget {
 			t.call(nil, time.Minute, "stop")

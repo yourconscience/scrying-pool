@@ -15,6 +15,7 @@ After a match you want to know, game by game and across the match, what you did 
   - **Final decks** of both players, as counts, Actions first, then Treasures, Victory cards, Curses.
   - **Ending:** Provinces (Colonies), three piles with the piles named, or a resignation, and who took the last turn.
   - **Swing:** the single turn where the VP gap moved most, who played it and what they gained (the existing three-round turning point stays under "Other numbers"), and a line chart of the gap after every turn.
+  - **Close to the end:** the last positions, up to 6, in which at most 6 more gains would empty a third pile or at most 2 Provinces (Colonies) were left. Each gives the score, what was left, and how many points the player to move next needed to win by ending the game, with the tie rule. It's a fact about the position: whether that player had the cards for it isn't checked.
   - **Went well** and **went badly:** the points below, each a fact with its numbers.
 - **Across the match.** Points that came up on the same side in 2 or more games, with the games' numbers and how many of them you won.
 

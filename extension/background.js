@@ -36,7 +36,6 @@ async function keepClient(client) {
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (!msg) return;
-  if (msg.type === "live" && sender.tab) chrome.storage.session.set({ liveAt: msg.live ? Date.now() : 0 });
   if (msg.type === "client" && sender.tab) inTurn(() => keepClient(msg.client));
   if (msg.type === "game" && sender.tab) inTurn(() => keep(msg.record));
   if (msg.type === "seen") inTurn(() => chrome.storage.local.set({ unseen: 0 })).then(() => badge(0));

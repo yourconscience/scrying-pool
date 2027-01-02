@@ -31,6 +31,8 @@ type leagueGame struct {
 	Winner string `json:"winner,omitempty"` // "" for a tie
 }
 
+var reBotMatchScore = regexp.MustCompile(`^\d+\s*[–-]\s*\d+$`)
+
 var reLeagueGame = regexp.MustCompile(`^(\d{8,10}) \([^)]*\)\s+[—–-]\s+(.+?): (-?\d+), (.+?): (-?\d+)(?:\s+winner=(.+?))?$`)
 
 // parseLeague reads the games of every reply in text. A game pasted twice counts

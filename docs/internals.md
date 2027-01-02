@@ -6,13 +6,13 @@ For developers: the modules, how logs are read, how the statistics are made, the
 
 Everything the app needs lives in `scry/`; `go install github.com/yourconscience/scrying-pool/scry@latest` builds it.
 
-- `scry/`: the `scry` command and its web server. Two parts are also built to WebAssembly: the match-notes formatter for the hosted notes page (`wasm.go`), and the whole API for the extension (`engine.go`, with the build tag `engine`).
+- `scry/`: the `scry` command and its web server. The API is also built to WebAssembly for the extension (`engine.go`, with the build tag `engine`).
 - `scry/internal/cartographer/`: reads dominion.games logs and replays games.
 - `scry/internal/advisor/`: per-game features and profile statistics.
 - `scry/web/`: the pages, styles and scripts, for `scry web` and the extension.
 - `extension/`: the rest of the browser extension. See [The extension](#the-extension).
 - `scry/cards/`, `scry/sample/`: the card table and the demo match, embedded too. `scry/testdata/logs/`: 10 games for the tests.
-- `tools/buildextension/`: builds the extension into `dist/extension` and `dist/scrying-pool.zip`. `tools/buildsite/`: builds the hosted site: the Games and Stats pages from `site-data/` and the Match notes page. `tools/carddb/`: regenerates the card table.
+- `tools/buildextension/`: builds the extension into `dist/extension` and `dist/scrying-pool.zip`. `tools/carddb/`: regenerates the card table.
 - `site-data/`: the profiles published on the live page.
 
 ## Modules
@@ -22,10 +22,9 @@ Everything the app needs lives in `scry/`; `go install github.com/yourconscience
 | **Capture** | `scry/web/capture.js` | In your logged-in dominion.games tab, loads a finished game by number (**My Table** > **Load Old Game** > **Load from End**), seats a bot in the other seat, and copies the log and the score screen. |
 | **Cartographer** | `scry/internal/cartographer/` | Reads every log line with the client's own templates and replays the game: each player's deck, zones and tokens after every turn, the Supply piles, the trash and the VP. Checked against score screens and DomBot's final scores. |
 | **Analysis page** | `scry/web/analyze.*`, `scry/analyze.go` | `scry web` shows a saved game: VP, $ and deck-size charts, a turn slider, each turn's log with cards marked by type, every player's zones after the turn, the Supply and the final decks. |
-| **Advisor** | `scry/internal/advisor/`, `scry/web/insights.*` | `scry web`'s **Stats** page: for any player with 20+ saved games, what moves their win rate (kingdom roles, openings, endings; going first is in the summary), form over the last 30 games, $ per turn, first Province, endings, openings and kingdom cards (with their art), with 80% ranges and a few plain-language takeaways; a second player can be shown next to them. `scry features` writes the per-game table as CSV, `scry db` an SQLite database, `scry site` a static copy of the page. |
+| **Advisor** | `scry/internal/advisor/`, `scry/web/insights.*` | `scry web`'s **Stats** page: for any player with 20+ saved games, what moves their win rate (kingdom roles, openings, endings; going first is in the summary), form over the last 30 games, $ per turn, first Province, endings, openings and kingdom cards (with their art), with 80% ranges and a few plain-language takeaways; a second player can be shown next to them. `scry features` writes the per-game table as CSV, `scry site` a static copy of the page. |
 | **Games** | `scry/games.go`, `scry/web/index.html`, `scry/web/games.*`, `extension/` | The start page: every saved game by day and match, with the review of each. `scry games` writes the same report on your N latest games, a player's or the games you name. The extension saves each game as it ends. See [Match reports](match-report.md). |
 | **League** | `scry/league.go` | `scry league`: a division's DomBot `!match` replies as one table, each player's saved games read through the match report. See [League review](league.md). |
-| **Match notes** | `scry/web/notes.html`, `scry/notes.go` | Turns a match's spectator chat into readable notes split by game, with each game's kingdom and result from [DomBot](http://dominionleague.org/player-guide). |
 
 ## The extension
 
@@ -96,8 +95,7 @@ The 10 test games cover the expansions and the cards the tests check. Set `SCRY_
 
 Every game is described from both players' sides, so any player with enough saved games has a profile. The Stats page counts every number again in the browser from the games its filters keep (period, seat, stronger or weaker opponent, and whatever card, ending, opening or kingdom role was clicked); its zoomable charts are [ECharts](https://echarts.apache.org) 6.1.0 from jsDelivr, pinned with an integrity hash. Its Openings view rates what each game opened with against the kingdom card the community's [Dominion Card Glicko](https://docs.google.com/spreadsheets/d/e/2PACX-1vTkdmqYioc1WZb-RlsCH7qNIe75VAWasuhu_8OWiwnhmCj3TKJXczm6j8vxgYiRYdZIE9zlSBnwxWC9/pubhtml) rates highest among those the larger turn could afford. The ratings are a snapshot in `scry/cards/glicko.json` (each card's rating and cost group only), refreshed with `go run ./tools/glicko`; they rate cards in general, not as openers.
 
-- `scry db` builds `<user config>/scrying-pool/scrying-pool.db` (SQLite) from the saved files: `games`, `player_games` (one row per player per game), `cards` (the profiles) and a `player_summary` view. Lists are JSON text, so `json_each` unpacks them; `db.go` has an example query.
-- `scry site -players "a,b"` writes `site/my-games/`: the page plus one JSON file per profile, for any static host, and `data/recent.json` for the Games page (the first player's 25 latest games, with opponents' names and levels; kingdoms and $ per turn are left out). Profiles carry the rates and each game's own record for the page's filters, without opponents' names, game ids or the time of day (`siteGames` in `site.go`). Card images link to KingdomCreator's copies on GitHub at a fixed commit (`kingdomCreatorImages` in `site.go`). The live site is `go run ./tools/buildsite`: this page with the profiles in `site-data/`, plus the Match notes page.
+- `scry site -players "a,b"` writes `site/my-games/`: the page plus one JSON file per profile, for any static host, and `data/recent.json` for the Games page (the first player's 25 latest games, with opponents' names and levels; kingdoms and $ per turn are left out). Profiles carry the rates and each game's own record for the page's filters, without opponents' names, game ids or the time of day (`siteGames` in `site.go`). Card images link to KingdomCreator's copies on GitHub at a fixed commit (`kingdomCreatorImages` in `site.go`). The live site is `go run ./scry site -data site-data -o site`: this page with the profiles in `site-data/`.
 - **Win chances** come from both players' rating levels, which the profile lists for each game and the score file keeps (`# levels:`). A player's level is the same for all of a day's games (55.79 on 2026-10-13, 55.82 on 2026-10-14), so it's the rating the day started with, as DomBot's expected score uses. A dominion.games level is 50 + 7.5 × (μ − 2φ): DomBot's `!results` showed 55.82 for μ 1.05 and φ 0.137 on 2026-10-14. With similar φ, the level difference over 7.5 is the μ difference, and the chance is 1 / (1 + e^−Δμ), the model markus's statistics used. It's an estimate, since φ differs between players.
 
 
@@ -106,16 +104,14 @@ On 2026-10-12, over 243 games of gamrevinu, the page showed 52% wins overall, 59
 ## CLI
 
 ```bash
-scry web                                              # Games, Stats, Scout, Turn by turn, Match notes
+scry web                                              # Games, Stats, Scout, Turn by turn
 scry client save [FILE]                               # store client tables from a file (the extension does it for you)
 scry import [-dir DIR] [-min-turns 3] batch.jsonl     # save captured games and check each one
 scry check [-prior prior.json] [DIR or LOGS]          # check saved games against score screens (and final scores)
 scry review [-json] game.log                          # final decks, VP and a turn table (JSON: every turn's state)
 scry review -until NAME:17 game.log                   # the same up to the end of that turn, with the position then (see analysis.md)
 scry features [-me NAME] [-profiles] > games.csv      # one row per saved game (or what each card does per play)
-scry db                                               # SQLite database of the saved games
 scry site -players "gamrevinu"                        # the Games and Stats pages as a static site in site/my-games
-scry format -dombot reply.txt chat.txt > notes.md     # match notes with a pasted DomBot reply
 scry cards sync                                       # download all card art thumbnails (about 11 MB)
 ```
 

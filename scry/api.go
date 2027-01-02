@@ -29,9 +29,6 @@ var allowedHost string
 
 // apiRoutes adds what the pages and the extension ask for.
 func apiRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/sample", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]string{"chat": sampleChat, "dombot": sampleDomBot})
-	})
 	mux.HandleFunc("GET /api/players", func(w http.ResponseWriter, r *http.Request) {
 		c, err := loadCorpus()
 		if err != nil {
@@ -279,9 +276,25 @@ func apiRoutes(mux *http.ServeMux) {
 			Last     string `json:"last"`
 			Opponent string `json:"opponent"`
 			IDs      string `json:"ids"`
+			Stop     bool   `json:"stop"` // stop the run after the game it's on
+			Auto     *bool  `json:"auto"` // turn loading by itself on or off
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
 			writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
+			return
+		}
+		if req.Stop || req.Auto != nil {
+			var err error
+			if req.Stop {
+				err = stopLoad()
+			} else {
+				err = setAutoLoad(*req.Auto)
+			}
+			if err != nil {
+				writeJSON(w, 500, map[string]string{"error": err.Error()})
+				return
+			}
+			writeJSON(w, 200, runStatus(&loadNow))
 			return
 		}
 		if req.Opponent = strings.TrimSpace(req.Opponent); len(req.Opponent) > 64 {
@@ -362,30 +375,6 @@ func apiRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 202, runStatus(&scoutNow))
 	}))
-	mux.HandleFunc("POST /api/format", func(w http.ResponseWriter, r *http.Request) {
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
-			writeJSON(w, 403, map[string]string{"error": "cross-origin request refused"})
-			return
-		}
-		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-			writeJSON(w, 415, map[string]string{"error": "expected JSON"})
-			return
-		}
-		var req struct {
-			Chat   string `json:"chat"`
-			DomBot string `json:"dombot"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&req); err != nil {
-			writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
-			return
-		}
-		res, err := process(req.Chat, req.DomBot)
-		if err != nil {
-			writeJSON(w, 422, map[string]string{"error": err.Error()})
-			return
-		}
-		writeJSON(w, 200, res)
-	})
 }
 
 // reBackup is a file of the games folder: a game's logs and score screen, or what
@@ -505,7 +494,8 @@ type tabRun struct {
 	Running bool     `json:"running"`
 	Log     []string `json:"log"`
 	Error   string   `json:"error,omitempty"`
-	Can     bool     `json:"can"` // whether scry can drive the tab here
+	Can     bool     `json:"can"`            // whether scry can drive the tab here
+	Auto    *bool    `json:"auto,omitempty"` // whether it loads by itself while you're away; nil where it can't
 }
 
 var (
@@ -541,6 +531,17 @@ func startRun(run *tabRun, player string, work func(log io.Writer) error) error 
 	return nil
 }
 
+// stopLoad asks the capture script to stop after the game it's on; the run then ends
+// by itself.
+func stopLoad() error {
+	t, done, err := findTab()
+	if err != nil {
+		return err
+	}
+	defer done()
+	return t.call(nil, time.Minute, "stop")
+}
+
 // runLog adds the lines written to it to a run's log.
 type runLog struct {
 	run  *tabRun
@@ -561,7 +562,7 @@ func runStatus(run *tabRun) tabRun {
 	defer runMu.Unlock()
 	s := *run
 	s.Log = slices.Clone(s.Log)
-	s.Can = canDriveTab
+	s.Can, s.Auto = canDriveTab, autoLoad()
 	return s
 }
 

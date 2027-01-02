@@ -3,8 +3,6 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
-	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -64,76 +62,4 @@ func lookupCard(name string) (Card, bool) {
 		return c, true
 	}
 	return Card{}, false
-}
-
-// Kingdom is one game's supply as DomBot lists it, sorted the way the
-// dominion.games client lays it out: kingdom piles by cost, then landscapes.
-type Kingdom struct {
-	Cards      []Card   `json:"cards"`
-	Landscapes []Card   `json:"landscapes"`
-	Unknown    []string `json:"unknown"`
-}
-
-func classify(names []string) Kingdom {
-	k := Kingdom{Cards: []Card{}, Landscapes: []Card{}, Unknown: []string{}}
-	for _, n := range names {
-		c, ok := lookupCard(n)
-		switch {
-		case !ok:
-			k.Unknown = append(k.Unknown, n)
-		case c.Landscape():
-			k.Landscapes = append(k.Landscapes, c)
-		default:
-			k.Cards = append(k.Cards, c)
-		}
-	}
-	sort.SliceStable(k.Cards, func(i, j int) bool { return costLess(k.Cards[i], k.Cards[j]) })
-	sort.SliceStable(k.Landscapes, func(i, j int) bool {
-		a, b := k.Landscapes[i], k.Landscapes[j]
-		if a.Kind != b.Kind {
-			return landscapeOrder(a.Kind) < landscapeOrder(b.Kind)
-		}
-		return costLess(a, b)
-	})
-	return k
-}
-
-func coins(c Card) int {
-	n, _ := strconv.Atoi(strings.TrimRight(c.Cost, "*+"))
-	return n
-}
-
-func costLess(a, b Card) bool {
-	if coins(a) != coins(b) {
-		return coins(a) < coins(b)
-	}
-	if a.Debt != b.Debt {
-		return a.Debt < b.Debt
-	}
-	if a.Potion != b.Potion {
-		return a.Potion < b.Potion
-	}
-	return a.Name < b.Name
-}
-
-func landscapeOrder(kind string) int {
-	return strings.Index("event project landmark way ally trait prophecy", kind)
-}
-
-// costLabel renders a cost the way players write it: $5, $3P, 6D, $8*.
-func costLabel(c Card) string {
-	var s string
-	if c.Cost != "" {
-		s = "$" + c.Cost
-	}
-	if c.Potion > 0 {
-		s += "P"
-	}
-	if c.Debt > 0 {
-		if s != "" {
-			s += " "
-		}
-		s += strconv.Itoa(c.Debt) + "D"
-	}
-	return s
 }

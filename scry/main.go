@@ -1,7 +1,6 @@
 //go:build !js
 
-// scry is the command for Scrying Pool: reviews of finished Dominion Online games,
-// plus readable match notes from spectator chat and DomBot results.
+// scry is the command for Scrying Pool: reviews of finished Dominion Online games.
 package main
 
 import (
@@ -25,7 +24,6 @@ import (
 const usageText = `usage:
   scry                                             start the app and open it in the browser
   scry web [-addr 127.0.0.1:18765] [-host NAME]     the app alone (-host: another name it answers to)
-  scry format [-dombot FILE] CHAT_FILE             match chat (+ DomBot's pasted "!match" reply) -> Markdown
   scry cards sync [-kinds kingdom,landscape]       download card art from the Dominion Strategy wiki
   scry import [-dir DIR] [-min-turns 3] [FILE]     save games exported by the capture script and check each one
   scry collect [-publish REPO] [-notify] [GAME ...] save your latest games from dominion.games in Brave or $SCRY_BROWSER (macOS), or just these
@@ -58,29 +56,6 @@ func main() {
 		fs.StringVar(&allowedHost, "host", "", "another host name the app answers to, for a private proxy such as Tailscale Serve")
 		fs.Parse(args)
 		err = serve(*addr)
-	case "format":
-		botFile := fs.String("dombot", "", "file with DomBot's !match summary (copied from Discord)")
-		fs.Parse(args)
-		if fs.NArg() != 1 {
-			fail(fmt.Errorf("format needs one CHAT_FILE"))
-		}
-		chat, rerr := os.ReadFile(fs.Arg(0))
-		if rerr != nil {
-			fail(rerr)
-		}
-		var bot []byte
-		if *botFile != "" {
-			if bot, rerr = os.ReadFile(*botFile); rerr != nil {
-				fail(rerr)
-			}
-		}
-		var res result
-		if res, err = process(string(chat), string(bot)); err == nil {
-			for _, w := range res.Warnings {
-				fmt.Fprintln(os.Stderr, "warning:", w)
-			}
-			err = emit(*out, res.Markdown)
-		}
 	case "review":
 		namesFlag := fs.String("names", "", `rename players, e.g. "Lord Rattington=UtagawaLk" (comma-separated); by default the seats' original players from the saved score screen next to the log`)
 		asJSON := fs.Bool("json", false, "print players, turns (with decks, zones and counters), final decks, VP and Supply piles as JSON")
@@ -148,13 +123,27 @@ func main() {
 		since := fs.Duration("since", 0, "also load the games a manifest-*.json in the games folder lists as never loaded, played within this long (2160h is 90 days)")
 		repo := fs.String("publish", "", "then rebuild site-data/ in this checkout and open a pull request")
 		merge := fs.Bool("merge", false, "with -publish: wait for the pull request's tests, then merge it, which redeploys the site")
+		whenFree := fs.Bool("when-free", false, "load only while dominion.games is logged in, in the lobby and you have been away from the Mac for 10 minutes, stop when you are back, and rest 12 hours after a complete run")
 		notifyFlag := fs.Bool("notify", false, "show a macOS notification when it fails (for scheduled runs)")
 		other := fs.Int("other", 0, "instead of new games, load up to this many of your saved games from the second seat, latest first")
 		fs.Parse(args)
+		if *whenFree {
+			free, ferr := freeToLoad()
+			if ferr != nil {
+				fail(ferr)
+			}
+			if !free {
+				return
+			}
+			stopLoading = func() bool { return idleTime() < time.Minute }
+		}
 		if *other > 0 {
 			err = collectOther(*dir, *budget, *other, fs.Args())
 		} else {
 			err = collect(*dir, *minTurns, *budget, *since, fs.Args(), lastGames{})
+		}
+		if err == nil && *whenFree && !stopped {
+			err = loadedAll()
 		}
 		if err == nil && *repo != "" {
 			err = publish(*repo, *merge)
@@ -294,18 +283,6 @@ func main() {
 		if err == nil {
 			err = emit(*out, b.String())
 		}
-	case "db":
-		dir := fs.String("dir", "", "saved games (default: <user config>/scrying-pool/games)")
-		fs.Parse(args)
-		d, derr := gamesDir(*dir)
-		if derr != nil {
-			fail(derr)
-		}
-		path := *out
-		if path == "" {
-			path = filepath.Join(filepath.Dir(d), "scrying-pool.db")
-		}
-		err = buildDB(path, d)
 	case "site":
 		players := fs.String("players", "", "comma-separated profiles to include (default: the account that loaded most games)")
 		data := fs.String("data", "", "copy the profiles from this folder (players.json and the files it lists) instead of making them from the saved games")

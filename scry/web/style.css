@@ -218,7 +218,7 @@ article li > strong:first-child { color: var(--treasure); }
 .tile.chip .meta { font-size: 0.7rem; opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Site navigation and footer, the same on every page. A static copy of a page
-   (scry site, cmd/buildsite) has body.static and hides the links to pages it lacks. */
+   (scry site) has body.static and hides the links to pages it lacks. */
 .static .local-only { display: none !important; }
 .top {
   display: flex;

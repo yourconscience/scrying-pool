@@ -25,7 +25,6 @@
   <a href="insights.html">Stats</a>
   <a class="local-only" href="scout.html">Scout</a>
   <a class="local-only" href="analyze.html">Turn by turn</a>
-  <a href="notes.html">Notes</a>
 </nav>
 
 <section class="ins g-start" id="start" hidden>
@@ -48,13 +47,16 @@
       </select>
     </div>
     <p class="g-sum" id="sum">Reading your games…</p>
-    <details class="g-new" id="fetch" hidden>
-      <summary>Missing a game?</summary>
-      <p class="hint">Rated games come from your profile's 25 latest. League and other unrated games are on no list: paste their numbers, or DomBot's whole !match reply.</p>
-      <textarea id="ids" rows="2" autocomplete="off" spellcheck="false" placeholder="Unrated game numbers" aria-label="Unrated game numbers or DomBot's !match reply"></textarea>
-      <p class="hint" id="load-note">It takes over the dominion.games tab on your computer for about 20 seconds a game, so not during a match.</p>
+    <div class="g-new" id="fetch" hidden>
       <button type="button" id="load">Load missed games</button>
-    </details>
+      <p class="hint" id="load-note">It takes over the dominion.games tab on your computer for up to a minute a game, so not during a match.</p>
+      <label id="auto" hidden><input type="checkbox"> Also load by itself when I'm away from this computer</label>
+      <details>
+        <summary>A game still missing?</summary>
+        <p class="hint">The button takes your 25 latest rated games. For unrated ones, League games among them, paste their numbers or DomBot's whole !match reply, then press it.</p>
+        <textarea id="ids" rows="2" autocomplete="off" spellcheck="false" placeholder="Unrated game numbers" aria-label="Unrated game numbers or DomBot's !match reply"></textarea>
+      </details>
+    </div>
     <details class="g-new" id="keep" hidden>
       <summary>Move or back up your games</summary>
       <p class="hint" id="keep-note">All your games go into one file. Add it to Scrying Pool in another browser, or to this one again.</p>

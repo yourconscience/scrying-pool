@@ -404,6 +404,13 @@ function why(g) {
   ul.append(el("li", "", g.view.end.text));
   return ul;
 }
+// The last positions in which the game was close to ending, and what ending it took.
+function closing(g) {
+  return el("section", "", el("h2", "", "Close to the end"), el("ul", "why", ...g.view.close.map((c) => {
+    const at = c.text.indexOf(". ") + 1; // "After your turn 17: 28 to 24."
+    return el("li", "", el("b", "", c.text.slice(0, at)), c.text.slice(at));
+  })));
+}
 
 const back = () => {
   const b = el("button", "back", "All games");
@@ -426,6 +433,7 @@ function gamePage(g) {
   }
   if (!g.view) return [...out, tempo(g)];
   out.push(why(g), river(g));
+  if (g.view.close.length) out.push(closing(g));
   if (g.view.note) out.push(el("p", "hint", g.view.note));
   if (!STATIC) {
     const a = el("a", "", "Replay it turn by turn");
@@ -506,22 +514,33 @@ async function refresh() {
 }
 
 // Load missed games: `scry games` in the dominion.games tab of the computer the app runs on.
-let following = false;
+let following = false, stopping = false;
 async function follow() {
   const run = await getJSON("/api/report/load").catch(() => null);
   $("fetch").hidden = !run || !run.can;
+  if (run && run.auto !== undefined) {
+    $("auto").hidden = false;
+    $("auto").querySelector("input").checked = run.auto;
+  }
   if (!run || !run.started) return;
-  $("load").disabled = run.running;
+  $("load").textContent = run.running ? "Stop after this game" : "Load missed games";
+  $("load").disabled = stopping = stopping && run.running;
   const last = run.log[run.log.length - 1] || "";
-  if (run.running) $("fetch").open = true;
-  if (run.running || following) $("load-note").textContent = run.running ? "Loading. " + last : run.error ? "It stopped: " + run.error : "Done. " + last;
+  if (run.running || following) $("load-note").textContent = run.running ? (stopping ? "Stopping after this game. " : "Loading. ") + last : run.error ? "It stopped: " + run.error : "Done. " + last;
   if (run.running) { following = true; return setTimeout(follow, 2000); }
   if (following) { following = false; await load(); route(); }
 }
 if (STATIC) $("q").placeholder = "Opponent";
 else {
   $("load").addEventListener("click", async () => {
-    try { await getJSON("/api/report/load", { last: "25", ids: $("ids").value }); follow(); } catch (e) { $("load-note").textContent = e.message; }
+    $("load").disabled = true;
+    if (!following) $("load-note").textContent = "Starting.";
+    try { await getJSON("/api/report/load", following ? { stop: true } : { last: "25", ids: $("ids").value }); } catch (e) { $("load-note").textContent = e.message; $("load").disabled = false; return; }
+    if (following) stopping = true;
+    else follow();
+  });
+  $("auto").querySelector("input").addEventListener("change", async (e) => {
+    try { await getJSON("/api/report/load", { auto: e.target.checked }); } catch (err) { e.target.checked = !e.target.checked; $("load-note").textContent = err.message; }
   });
   follow();
   $("keep").hidden = false;
