@@ -158,6 +158,10 @@ func loadInTab(log io.Writer, dir string, last int, opponent string, ids []strin
 	return collect(dir, 3, time.Hour, 0, ids, pick)
 }
 
+// The extension can't tell whether you're at the computer.
+func autoLoad() *bool        { return nil }
+func setAutoLoad(bool) error { return nil }
+
 func scoutInTab(log io.Writer, player, dir string, n int) error {
 	progress = log
 	return scoutFetch(player, dir, n, 3, time.Hour)

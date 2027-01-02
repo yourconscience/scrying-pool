@@ -105,28 +105,10 @@ func cutAfter(c *cartographer.Client, g *cartographer.Game, in cartographer.Scor
 	} else {
 		w.WriteString("If the game ended here, a tie would be shared.\n")
 	}
-	supply := g.Supply(c)
-	var piles []string
-	for p := range supply.Left {
-		if supply.InSupply(p) {
-			piles = append(piles, p)
-		}
-	}
-	sort.Slice(piles, func(i, j int) bool {
-		a, b := piles[i], piles[j]
-		if supply.Left[a] != supply.Left[b] {
-			return supply.Left[a] < supply.Left[b]
-		}
-		return a < b
-	})
-	left := make([]string, len(piles))
-	for i, p := range piles {
-		left[i] = fmt.Sprintf("%s %d", md(p), supply.Left[p])
-	}
-	fmt.Fprintf(&w, "- **Piles left:** %s. Piles not listed are full.\n", strings.Join(left, ", "))
-	if len(piles) >= 3 {
-		gains := supply.Left[piles[0]] + supply.Left[piles[1]] + supply.Left[piles[2]]
-		fmt.Fprintf(&w, "- **Three piles** (%s) run out after %d more gains, by either player.\n", md(strings.Join(piles[:3], ", ")), gains)
+	piles := lowPiles(c, g)
+	fmt.Fprintf(&w, "- **Piles left:** %s. Piles not listed are full.\n", md(pileList(piles)))
+	if gains, ok := threePiles(piles); ok {
+		fmt.Fprintf(&w, "- **Three piles** (%s) run out after %s, by either player.\n", md(pileList(piles[:3])), plural(gains, "more gain"))
 	}
 	return w.String(), nil
 }

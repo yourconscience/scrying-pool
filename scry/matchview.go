@@ -86,13 +86,14 @@ type point struct {
 }
 
 type matchView struct {
-	You    sideView   `json:"you"`
-	Them   sideView   `json:"them"`
-	Note   string     `json:"note,omitempty"` // when the log's last decision is missing
-	End    endView    `json:"end"`
-	Swing  *swingView `json:"swing,omitempty"`
-	Gap    []gapPoint `json:"gap"`
-	Points []point    `json:"points"`
+	You    sideView       `json:"you"`
+	Them   sideView       `json:"them"`
+	Note   string         `json:"note,omitempty"` // when the log's last decision is missing
+	End    endView        `json:"end"`
+	Swing  *swingView     `json:"swing,omitempty"`
+	Gap    []gapPoint     `json:"gap"`
+	Close  []endgamePoint `json:"close"` // the last positions close to the end
+	Points []point        `json:"points"`
 }
 
 // usualCoins is your mean $ per turn on turns 3-12 over your other games of the last 90 days.
@@ -286,6 +287,7 @@ func matchViewOf(client *cartographer.Client, s *advisor.Saved, turns []cartogra
 		v.Swing = sw
 	}
 	v.End = endOf(client, s, turns, me, opp, f, gap)
+	v.Close = endgameOf(client, s.Game, turns, me, opp, gap, func(i int) (int, int) { return byTurn[i][me].Total(), byTurn[i][opp].Total() })
 	v.Points = pointsOf(client, s, turns, f, theirs, v, usual)
 	return v
 }
@@ -536,6 +538,12 @@ func (g reportGame) viewMarkdown(b *strings.Builder) {
 	fmt.Fprintf(b, "Ending: %s\n", v.End.Text)
 	if v.Swing != nil {
 		fmt.Fprintf(b, "Swing: %s\n", v.Swing.Text)
+	}
+	if len(v.Close) > 0 {
+		b.WriteString("Close to the end:\n")
+		for _, c := range v.Close {
+			fmt.Fprintf(b, "- %s\n", c.Text)
+		}
 	}
 	for _, good := range []bool{true, false} {
 		title := "Went badly"

@@ -24,6 +24,9 @@ var webFiles embed.FS
 func serve(addr string) error {
 	fmt.Printf("Scrying Pool web UI: http://%s\n", addr)
 	go loadCorpus() // read the saved games now, so the pages don't wait for them
+	if canDriveTab {
+		go loadWhileAway()
+	}
 	return http.ListenAndServe(addr, newHandler())
 }
 

@@ -8,13 +8,12 @@ How Scrying Pool gets your finished games out of dominion.games. Back to the [RE
 
 - **Client tables.** The log parser reads lines with your client's own log templates and card tables, in English. They belong to 2nd Shuffle, so they aren't in this repository: the extension reads them from the dominion.games page, once for each version of the client.
 - Games are kept in the browser's storage for the extension. **Move or back up your games** on the Games page saves them all to one file, and adds such a file to this or another browser.
-- While a game is on, the button shows no reviews: the dominion.games Terms of Service and the League's rules allow no outside help during a game.
 - When the server reports the game finished (the client's `tableService.gameResult`), it reads the game: the log from the client's log model, which outlives the log panel, the score screen, and each player's final score into the row. A game that was already finished when the page loaded is skipped. So are games while scry is replaying games in the tab, and games with the bot (Lord Rattington) in a seat.
 - The log names your own cards and has the game's last move, which a replay misses. Its header names both players' rating levels (`0	johnHatrick|: 54.13`), which go into the score file, so the report shows a win chance. The date is when the game ended.
 
 ## Games you played before
 
-**Missing a game?** on the Games page loads your 25 latest rated games that aren't saved, and any others by number, in your logged-in dominion.games tab. The **Scout** page loads another player's latest games the same way and sets their play beside yours.
+**Load missed games** on the Games page loads your 25 latest rated games that aren't saved, and any others by number, in your logged-in dominion.games tab. While it runs, the same button stops it after the game it's on. Nothing is loaded until you press it. The **Scout** page loads another player's latest games the same way and sets their play beside yours.
 
 - It starts only from the lobby: it goes back there by itself from a finished game, from its own game against the bot (it resigns that one) and from a table with no other player. It stops and says so for a game in progress against a person, which it never resigns, or a person at your table.
 - While it loads games the tab looks frozen: it's replaying them, from both seats, about 20 seconds a seat. Keep the Scrying Pool page open meanwhile. If you close it, the tab goes on with its queue, and the next run picks the games up.
@@ -33,7 +32,7 @@ As tested on 2026-10-11:
 - **Kingdom.** Once a loaded game starts, the client's kingdom viewer (`kingdomViewer.cardGroups`) holds the kingdom, the landscapes and the cards outside the Supply. The capture saves them as `# kingdom`, `# landscapes` and `# other cards` lines in the score file. For games saved before that, `run(ids, { mode: "kingdom" })` starts each game, reads the kingdom and resigns: about 10 seconds a game.
 - **Profiles.** A player's Profile tab lists their 25 latest games (`ProfileResult`): game number, time, whether it was rated, both players' rating levels, the scores, each player's rank, who resigned and the kingdom. The rank decides who won: of 100 games on 2026-12-15, the scores alone gave 17 wrong results, 16 of them resignations. `collect` adds the result to the games it saved before. The search on that tab opens anyone's profile.
 
-The capture clicks only the client's own buttons (My Table, Load Old Game, Load from End, the bot seat, Ready, Resign, Yes, Ok, Leave Table, the Profile tab and its player search) and reads the page. Use it on finished games only: the dominion.games Terms of Service ban tools that give a competitive advantage (§2A). Loading hundreds of games a night is heavy use of the client, and the account carries that risk.
+The capture clicks only the client's own buttons (My Table, Load Old Game, Load from End, the bot seat, Ready, Resign, Yes, Ok, Leave Table, the Profile tab and its player search) and reads the page. Loading hundreds of games a night is heavy use of the client, and the account carries that risk.
 
 ## With the scry command
 
@@ -76,6 +75,8 @@ For an unattended run (overnight):
 - `-other N` loads up to N games saved earlier from the second seat instead, latest first (`-other N GAME ...` for chosen ones). On 2026-11-03, 30 games took 8 minutes: 28 merged, and 2 stayed as they were because their two logs ended differently.
 - `-since 2160h` also loads the games a `manifest-*.json` in the games folder (DomBot's `!prior` list, with what became of each game) marks `not-tried`, played within the last 90 days. Each keeps its row from the manifest, so it has its date and scores. Games already saved are skipped, so the flag can stay on a daily run.
 - `-publish REPO` then rebuilds `site-data/` in a clean checkout of this repository on a new branch from `origin/main`, pushes it and opens a pull request with `gh`. With `-merge` it waits for the pull request's checks and merges it, so the site redeploys on its own.
+
+- `-when-free` loads only while a dominion.games tab is logged in and in the lobby and the keyboard and mouse have been still for 10 minutes. When you come back it stops after the game it's on. After a complete run it rests for 12 hours. Otherwise it exits without a word: it never opens a tab or logs in. `scry web` runs it every 15 minutes if you tick **Also load by itself when I'm away from this computer** on its Games page. That's off by default, and the extension doesn't have it.
 
 To run it by hand, use `tools/collect.sh` (`SCRY_HOST=HOST tools/collect.sh` from another machine), not plain `scry collect` over ssh: there the browser and the keychain refuse it. The script runs one launchd job, shows its output and exits with its code; its header says why, and what stops a run.
 

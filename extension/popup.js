@@ -1,6 +1,5 @@
 // The toolbar button: your last game, the other games of that day, and the way to
-// their reviews. While a game is on it shows no reviews: dominion.games
-// and the League allow no outside help during a game.
+// their reviews.
 const main = document.getElementById("main");
 const WORD = { 1: ["W", "win", "Won"], 0.5: ["T", "tie", "Tied"], 0: ["L", "loss", "Lost"] };
 
@@ -42,11 +41,6 @@ function lead(gap) {
 }
 
 async function show() {
-  const { liveAt = 0 } = await chrome.storage.session.get("liveAt");
-  if (Date.now() - liveAt < 90000) { // a hidden tab reports about once a minute
-    main.replaceChildren(el("p", "", "Game in progress."), el("p", "muted", "The review is here when it ends."));
-    return;
-  }
   const recent = await get("/api/recent").catch(() => ({ games: [] })); // no tables yet: no games either
   chrome.runtime.sendMessage({ type: "seen" });
   const left = (await store.entries("inbox")).filter(([key]) => key !== "client"), error = (left.find(([, item]) => item.error) || [0, {}])[1].error;
