@@ -84,9 +84,13 @@ func main() {
 	case "review":
 		namesFlag := fs.String("names", "", `rename players, e.g. "Lord Rattington=UtagawaLk" (comma-separated); by default the seats' original players from the saved score screen next to the log`)
 		asJSON := fs.Bool("json", false, "print players, turns (with decks, zones and counters), final decks, VP and Supply piles as JSON")
+		until := fs.String("until", "", "PLAYER:N: stop after this player's turn N and show the position then, with nothing that came later")
 		fs.Parse(args)
 		if fs.NArg() != 1 {
 			fail(fmt.Errorf("review needs one LOG_FILE"))
+		}
+		if *until != "" && *asJSON {
+			fail(fmt.Errorf("-until has no JSON output: a turn's zones can name the opponent's next hand"))
 		}
 		text, rerr := os.ReadFile(fs.Arg(0))
 		if rerr != nil {
@@ -118,13 +122,19 @@ func main() {
 				}
 			}
 		}
+		position := ""
+		if *until != "" {
+			if position, err = cutAfter(client, g, in, *until); err != nil {
+				fail(err)
+			}
+		}
 		if *asJSON {
 			supply := g.Supply(client)
 			b, _ := json.MarshalIndent(map[string]any{"header": g.Header, "players": g.Players, "turns": g.Turns(), "final_decks": g.FinalDecks(),
 				"final_vp": client.Score(g, in), "supply_left": supply.Left, "empty_piles": supply.EmptyPiles(), "trash": supply.Trash}, "", " ")
 			err = emit(*out, string(b)+"\n")
 		} else {
-			err = emit(*out, reviewMarkdown(client, g, in))
+			err = emit(*out, reviewMarkdown(client, g, in)+position)
 		}
 	case "import":
 		dir := fs.String("dir", "", "where to write <id>.log and <id>.score.txt (default: <user config>/scrying-pool/games)")

@@ -64,6 +64,73 @@ func turnEnds(g *cartographer.Game) []int {
 	return append(ends[1:], len(g.Events))
 }
 
+// cutAfter drops everything after a player's turn ("NAME:17") from the game and
+// describes the position at that point: what the player could know, without the
+// opponent's reply.
+func cutAfter(c *cartographer.Client, g *cartographer.Game, in cartographer.ScoreInput, until string) (string, error) {
+	i := strings.LastIndex(until, ":")
+	if i < 0 {
+		return "", fmt.Errorf("-until needs PLAYER:N, e.g. %s:17", g.Players[0])
+	}
+	player, number := until[:i], until[i+1:]
+	turns, end := g.Turns(), -1
+	for j, t := range turns {
+		if strings.EqualFold(t.Player, player) && fmt.Sprint(t.Number) == number {
+			end = j // an extra turn has its turn's number: the last one counts
+		}
+	}
+	if end < 0 {
+		return "", fmt.Errorf("no turn %s of %q: the players are %s", number, player, strings.Join(g.Players, " and "))
+	}
+	g.Events = g.Events[:turnEnds(g)[end]]
+
+	var w strings.Builder
+	fmt.Fprintf(&w, "\n## Position after %s's turn %s\n\n", md(turns[end].Player), number)
+	vp, taken := c.Score(g, in), map[string]int{}
+	for _, t := range turns[:end+1] {
+		taken[t.Player] = t.Number
+	}
+	var score, tie []string
+	for _, p := range g.Players {
+		score = append(score, fmt.Sprintf("%s %d VP after %d turns", md(p), vp[p].Total(), taken[p]))
+		if len(tie) == 0 || taken[p] < taken[tie[0]] {
+			tie = []string{p}
+		} else if taken[p] == taken[tie[0]] {
+			tie = append(tie, p)
+		}
+	}
+	fmt.Fprintf(&w, "- **Score:** %s. ", strings.Join(score, ", "))
+	if len(tie) == 1 {
+		fmt.Fprintf(&w, "If the game ended here, a tie would go to %s, who had fewer turns.\n", md(tie[0]))
+	} else {
+		w.WriteString("If the game ended here, a tie would be shared.\n")
+	}
+	supply := g.Supply(c)
+	var piles []string
+	for p := range supply.Left {
+		if supply.InSupply(p) {
+			piles = append(piles, p)
+		}
+	}
+	sort.Slice(piles, func(i, j int) bool {
+		a, b := piles[i], piles[j]
+		if supply.Left[a] != supply.Left[b] {
+			return supply.Left[a] < supply.Left[b]
+		}
+		return a < b
+	})
+	left := make([]string, len(piles))
+	for i, p := range piles {
+		left[i] = fmt.Sprintf("%s %d", md(p), supply.Left[p])
+	}
+	fmt.Fprintf(&w, "- **Piles left:** %s. Piles not listed are full.\n", strings.Join(left, ", "))
+	if len(piles) >= 3 {
+		gains := supply.Left[piles[0]] + supply.Left[piles[1]] + supply.Left[piles[2]]
+		fmt.Fprintf(&w, "- **Three piles** (%s) run out after %d more gains, by either player.\n", md(strings.Join(piles[:3], ", ")), gains)
+	}
+	return w.String(), nil
+}
+
 // reviewMarkdown is the first version of a game review: final decks and the turn table.
 func reviewMarkdown(c *cartographer.Client, g *cartographer.Game, in cartographer.ScoreInput) string {
 	var w strings.Builder
