@@ -111,6 +111,7 @@ scry client save [FILE]                               # store client tables from
 scry import [-dir DIR] [-min-turns 3] batch.jsonl     # save captured games and check each one
 scry check [-prior prior.json] [DIR or LOGS]          # check saved games against score screens (and final scores)
 scry review [-json] game.log                          # final decks, VP and a turn table (JSON: every turn's state)
+scry review -until NAME:17 game.log                   # the same up to the end of that turn, with the position then (see analysis.md)
 scry features [-me NAME] [-profiles] > games.csv      # one row per saved game (or what each card does per play)
 scry db                                               # SQLite database of the saved games
 scry site -players "gamrevinu"                        # the Games and Stats pages as a static site in site/my-games
