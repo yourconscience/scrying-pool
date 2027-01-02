@@ -57,8 +57,5 @@ Paste the chat of a match and get one short section per game. <a href="https://y
 ## Good to know
 
 - **Private.** Your games stay in your browser. Save them to a file from the Games page now and then: removing the extension deletes them.
-- **Finished games only.** The dominion.games Terms of Service ban tools that help during a game, so while one is on, the button shows nothing.
-- **Card art** belongs to Rio Grande Games. The app downloads the images from [KingdomCreator](https://github.com/blakevanlan/KingdomCreator) when it first shows a card; none are stored here.
-- **Not affiliated** with Shuffle iT, Rio Grande Games, DomBot or the Dominion League.
 
 <sub>Code: [MIT](LICENSE). Icons: [Phosphor](https://phosphoricons.com) (MIT).</sub>

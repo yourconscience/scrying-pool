@@ -8,7 +8,6 @@ How Scrying Pool gets your finished games out of dominion.games. Back to the [RE
 
 - **Client tables.** The log parser reads lines with your client's own log templates and card tables, in English. They belong to 2nd Shuffle, so they aren't in this repository: the extension reads them from the dominion.games page, once for each version of the client.
 - Games are kept in the browser's storage for the extension. **Move or back up your games** on the Games page saves them all to one file, and adds such a file to this or another browser.
-- While a game is on, the button shows no reviews: the dominion.games Terms of Service and the League's rules allow no outside help during a game.
 - When the server reports the game finished (the client's `tableService.gameResult`), it reads the game: the log from the client's log model, which outlives the log panel, the score screen, and each player's final score into the row. A game that was already finished when the page loaded is skipped. So are games while scry is replaying games in the tab, and games with the bot (Lord Rattington) in a seat.
 - The log names your own cards and has the game's last move, which a replay misses. Its header names both players' rating levels (`0	johnHatrick|: 54.13`), which go into the score file, so the report shows a win chance. The date is when the game ended.
 
@@ -33,7 +32,7 @@ As tested on 2026-10-11:
 - **Kingdom.** Once a loaded game starts, the client's kingdom viewer (`kingdomViewer.cardGroups`) holds the kingdom, the landscapes and the cards outside the Supply. The capture saves them as `# kingdom`, `# landscapes` and `# other cards` lines in the score file. For games saved before that, `run(ids, { mode: "kingdom" })` starts each game, reads the kingdom and resigns: about 10 seconds a game.
 - **Profiles.** A player's Profile tab lists their 25 latest games (`ProfileResult`): game number, time, whether it was rated, both players' rating levels, the scores, each player's rank, who resigned and the kingdom. The rank decides who won: of 100 games on 2026-12-15, the scores alone gave 17 wrong results, 16 of them resignations. `collect` adds the result to the games it saved before. The search on that tab opens anyone's profile.
 
-The capture clicks only the client's own buttons (My Table, Load Old Game, Load from End, the bot seat, Ready, Resign, Yes, Ok, Leave Table, the Profile tab and its player search) and reads the page. Use it on finished games only: the dominion.games Terms of Service ban tools that give a competitive advantage (§2A). Loading hundreds of games a night is heavy use of the client, and the account carries that risk.
+The capture clicks only the client's own buttons (My Table, Load Old Game, Load from End, the bot seat, Ready, Resign, Yes, Ok, Leave Table, the Profile tab and its player search) and reads the page. Loading hundreds of games a night is heavy use of the client, and the account carries that risk.
 
 ## With the scry command
 

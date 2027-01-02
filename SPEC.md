@@ -21,19 +21,6 @@ Rating history and opponent records come from DomBot. Match notes from spectator
    - put a bot in the empty seat, then press **Ready**.
 3. The right-hand log now holds the whole game from turn 1, for example "Turn 2 - gamrevinu", "g plays 4 Coppers. (+$4)", "g buys and gains a Hostelry". It can be selected but not copied.
 
-## Rules from the dominion.games Terms of Service
-
-- §2(A) bans "automation software (bots) … with either the direct aim or incidental side-effect of gaining a competitive advantage".
-- §2(C) bans anything that would "intercept, emulate or redirect the communication protocols … for any purpose".
-- §2(D)(b) bans "any connection using programs or tools not expressly approved".
-
-Design consequences:
-
-- **Finished games only.** Never read or advise on a game in progress.
-- **No protocol work.** No websocket sniffing, no headless client, no direct calls to the game server.
-- **Read only what the official client already shows you,** in your own browser, after you loaded the game yourself. The loaded log is from your seat, so the opponent's draws stay hidden ("L draws 5 cards"). We don't try to reconstruct them.
-- **You do the clicks on dominion.games.** The tool only reads text off the page.
-
 ## Capture options
 
 | Option | Effort per game | Notes |
